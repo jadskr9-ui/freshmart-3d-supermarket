@@ -13,9 +13,14 @@ async function api(action, body) {
     body: body ? JSON.stringify(body) : undefined
   });
   const data = await res.json().catch(() => ({ error: 'Server error' }));
-  if (res.status === 401) location.reload();
+  if (res.status === 401) { showDenied(); throw new Error('Admin access only'); }
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
+}
+
+function showDenied() {
+  $('#panel').classList.add('hidden');
+  $('#denied').classList.remove('hidden');
 }
 
 function toast(msg) {
@@ -215,7 +220,7 @@ function salePreview() {
   if (!d) { el.textContent = 'No expiry date: this product will never go on sale.'; return; }
   const days = Math.round((new Date(d + 'T00:00') - new Date(new Date().toDateString())) / 86400000);
   if (days < 0) { el.innerHTML = '<b style="color:#dc2626">Already expired – it will be hidden from the store.</b>'; return; }
-  const rule = Object.entries(window.SALE_RULES).find(([max]) => days <= +max);
+  const rule = Object.entries(window.SALE_RULES || {}).find(([max]) => days <= +max);
   el.innerHTML = rule
     ? `<b style="color:#dc2626">${days} days left → goes to the Sale Corner at ${rule[1]}% off.</b>`
     : `${days} days left – normal price (it will move to the sale corner automatically later).`;
@@ -488,4 +493,16 @@ $('#newSection').addEventListener('submit', async e => {
 
 $('#logoutBtn').addEventListener('click', async () => { await logout(); location.href = 'index.html'; });
 
-loadStats();
+// start: only logged-in staff see the panel
+(async () => {
+  let info;
+  try { info = await api('info'); } catch { showDenied(); return; }
+  window.SALE_RULES = info.sale_rules;
+  $('#adminName').textContent = info.name;
+  $('#saleRules').innerHTML = Object.entries(info.sale_rules)
+    .map(([days, pct]) => `<div><b>${pct}% off</b><span>≤ ${days} days left</span></div>`).join('');
+  $('#pointsInfo').innerHTML = `Customers earn <b>${info.points_per_dollar} points per $1</b> (Gold ×1.5, Platinum ×2). ` +
+    `<b>${info.points_per_dollar_off} points = $1</b> off. New cards get ${info.welcome_points} points.`;
+  $('#panel').classList.remove('hidden');
+  loadStats();
+})();

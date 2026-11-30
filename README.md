@@ -2,6 +2,11 @@
 
 A 3D walk-in supermarket made with **HTML, CSS, JavaScript (Three.js), PHP and MySQL**.
 
+## ▶ Play it online: **https://jadskr9-ui.github.io/freshmart-3d-supermarket/**
+Opens directly in Chrome or Edge on a computer – nothing to install.
+- Staff door PIN in the online demo: **1234**
+- The online demo runs without a server: `js/demo-api.js` answers the same API calls as the PHP files and keeps the data in the browser. The full version with PHP + MySQL runs on XAMPP (see *Setup* below).
+
 ## Features
 - **Automatic opening door animation** – when the page loads, the doors slide open by themselves (with a ding-dong) and you walk inside pushing your cart. One click locks the mouse.
 - **Shopping cart with your hands** – the cart appears as soon as you add your first product: you push it with your hands on the handle and **every product you take appears inside**. It disappears again after you pay, and is never shown in admin mode.

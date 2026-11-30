@@ -28,6 +28,15 @@ function ensure_section(PDO $pdo, string $name, ?string $color = null): int {
 
 switch ($action) {
 
+case 'info':   // who is logged in + rules shown in the panel
+    json_out([
+        'name'                  => $_SESSION['admin_name'] ?? 'admin',
+        'sale_rules'            => SALE_RULES,
+        'points_per_dollar'     => POINTS_PER_DOLLAR,
+        'points_per_dollar_off' => POINTS_PER_DOLLAR_OFF,
+        'welcome_points'        => WELCOME_POINTS,
+    ]);
+
 case 'stats':
     $rows = array_map('decorate_product', $pdo->query('SELECT * FROM products')->fetchAll());
     json_out([

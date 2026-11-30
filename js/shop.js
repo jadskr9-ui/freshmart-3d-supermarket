@@ -1743,7 +1743,7 @@ function updateCinematic(dt) {
   if (cine.t > 1.0 && !cine.opened) { cine.opened = true; staffDoor.target = 1; beep(300, 0.4, 'triangle', 0.1); }
   if (cine.t > 1.9) camera.position.z = -14 - ease(Math.min(1, (cine.t - 1.9) / 1.8)) * 4;
   if (cine.t > 3.0) fade.style.opacity = 1;
-  if (cine.t > 3.9 && !cine.done) { cine.done = true; location.href = 'admin.php'; }
+  if (cine.t > 3.9 && !cine.done) { cine.done = true; location.href = 'admin.html'; }
 }
 
 // ---------------------------------------------------------------------
