@@ -442,13 +442,23 @@
     return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
   };
 
-  // ---------- small "demo" badge with the PIN and a reset button ----------
+  // ---------- phone mode (demo only): touch controls instead of mouse + keyboard ----------
+  window.FM_PHONE = localStorage.getItem('fm_phone') === '1';
+  if (window.FM_PHONE) document.documentElement.classList.add('phone');
+
+  // ---------- small "demo" badge: PIN, phone mode, reset ----------
   window.addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('div');
     b.className = 'demo-badge';
-    b.innerHTML = '🌐 Online demo · data saved in this browser · staff PIN <b>1234</b> · <button type="button">reset demo</button>';
-    b.querySelector('button').addEventListener('click', e => {
-      e.stopPropagation();
+    b.innerHTML = '🌐 <span class="db-long">Online demo · data saved in this browser · </span>staff PIN <b>1234</b> · ' +
+      `<button type="button" class="db-phone">${window.FM_PHONE ? '🖥 PC mode' : '📱 Phone mode'}</button> ` +
+      '<button type="button" class="db-reset">reset</button>';
+    b.addEventListener('click', e => e.stopPropagation());
+    b.querySelector('.db-phone').addEventListener('click', () => {
+      localStorage.setItem('fm_phone', window.FM_PHONE ? '0' : '1');
+      location.reload();
+    });
+    b.querySelector('.db-reset').addEventListener('click', () => {
       if (!confirm('Reset the demo? All orders, cards and changes made in this browser are deleted.')) return;
       localStorage.removeItem(KEY); sessionStorage.removeItem('fm_admin'); location.reload();
     });

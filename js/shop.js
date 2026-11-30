@@ -29,7 +29,9 @@ const RADIUS = 0.32;
 //  Renderer, scene, camera
 // ---------------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const PHONE = !!window.FM_PHONE;     // touch controls (online demo only, see js/demo-api.js)
+const joy = { active: false, x: 0, y: 0 };
+renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('#scene').appendChild(renderer.domElement);
@@ -832,6 +834,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 //  Pointer lock & UI states
 // ---------------------------------------------------------------------
 function lockMouse() {
+  if (PHONE) {                                   // phones have no mouse lock: just start playing
+    if (state === 'paused') {
+      $('#pause').classList.add('hidden');
+      for (const k in keys) keys[k] = false;
+      firstStart = false;
+      state = 'play';
+    }
+    return;
+  }
   try {
     const r = renderer.domElement.requestPointerLock();
     if (r && r.catch) r.catch(() => toast('Click again to continue'));
@@ -843,7 +854,9 @@ function showPause() {
   state = 'paused';
   renderMiniCart();
   $('#pauseTitle').textContent = firstStart ? 'Welcome to FreshMart!' : 'Paused';
-  $('#pauseText').textContent = firstStart ? 'Click anywhere to start shopping.' : 'Your mouse is free. Click anywhere to go back into the store.';
+  $('#pauseText').textContent = PHONE
+    ? (firstStart ? 'Tap anywhere to start shopping. Turn your phone sideways for the best view.' : 'Tap anywhere to go back into the store.')
+    : (firstStart ? 'Click anywhere to start shopping.' : 'Your mouse is free. Click anywhere to go back into the store.');
   $('#resumeBtn').textContent = firstStart ? '▶ Start shopping' : '▶ Continue shopping';
   $('#pause').classList.remove('hidden');
 }
@@ -905,6 +918,7 @@ addEventListener('mousemove', e => {
 addEventListener('contextmenu', e => e.preventDefault());
 
 renderer.domElement.addEventListener('mousedown', e => {
+  if (PHONE) return;                             // phone mode uses the on-screen buttons
   if (state === 'inspect') {
     if (e.button === 0) endInspect(true);        // left: into the basket
     else if (e.button === 2) endInspect(false);  // right: put it back
@@ -1059,6 +1073,7 @@ function updateMovement(dt) {
   if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyD || keys.ArrowRight) s += 1;
   if (keys.KeyA || keys.ArrowLeft) s -= 1;
+  if (joy.active) { f -= joy.y; s += joy.x; }    // phone joystick
   const speed = (keys.ShiftLeft || keys.ShiftRight) ? 6 : 3.2;
   const len = Math.hypot(f, s);
   if (len) {
@@ -1086,13 +1101,20 @@ function updateMovement(dt) {
 //  Looking at products / places
 // ---------------------------------------------------------------------
 const ray = new THREE.Raycaster();
-ray.far = 3.2;
+ray.far = PHONE ? 3.8 : 3.2;
 let hovered = null;
 const center = new THREE.Vector2(0, 0);
+// phone mode: also look a little around the circle, so a product is easier to hit with a thumb
+const AIM = PHONE ? [[0, 0], [0.05, 0], [-0.05, 0], [0, 0.07], [0, -0.07], [0.09, 0], [-0.09, 0]] : [[0, 0]];
+const _aim = new THREE.Vector2();
 
 function updateHover() {
-  ray.setFromCamera(center, camera);
-  const hit = ray.intersectObjects(pickables, false)[0];
+  let hit;
+  for (const [x, y] of AIM) {
+    ray.setFromCamera(_aim.set(x, y), camera);
+    hit = ray.intersectObjects(pickables, false).find(h => !h.object.userData.hidden.some(k => k.i === h.instanceId));
+    if (hit) break;
+  }
   const tip = $('#productTip');
   if (hit && hit.instanceId !== undefined && !hit.object.userData.hidden.some(h => h.i === hit.instanceId)) {
     const p = hit.object.userData.product;
@@ -1103,7 +1125,8 @@ function updateHover() {
     tip.innerHTML = `<b>${esc(p.name)}</b>${p.on_sale ? `<span class="sale">-${p.discount}%</span>` : ''}<br>`
       + (p.on_sale ? `<span class="old">${money(p.price)}</span>` : '') + `<b>${money(p.final_price)}</b>`
       + `<small>${exp} · ${left} left</small>`
-      + `<div class="tip-keys"><span><kbd>Left-click</kbd> Add to cart</span><span><kbd>Right-click</kbd> Inspect</span></div>`;
+      + (PHONE ? `<div class="tip-keys"><span>🛒 Add</span><span>🔍 Inspect</span></div>`
+               : `<div class="tip-keys"><span><kbd>Left-click</kbd> Add to cart</span><span><kbd>Right-click</kbd> Inspect</span></div>`);
     tip.classList.remove('hidden');
     $('#crosshair').classList.add('active');
   } else {
@@ -1787,6 +1810,109 @@ loadProducts().then(() => setTimeout(startEntering, 600)).catch(err => {
 });
 
 // ---------------------------------------------------------------------
+//  Phone mode (online demo only): joystick, swipe to look, big buttons
+// ---------------------------------------------------------------------
+let updateTouchUI = () => {};
+if (PHONE) {
+  const ui = document.createElement('div');
+  ui.id = 'touchUI';
+  ui.innerHTML = `
+    <div id="joy"><div id="joyKnob"></div></div>
+    <button id="tPause" class="t-btn small">⏸</button>
+    <div class="t-right">
+      <button id="tInspect" class="t-btn">🔍</button>
+      <button id="tTake" class="t-btn big">🛒<small>Add</small></button>
+      <button id="tUse" class="t-btn">E</button>
+      <button id="tJump" class="t-btn">⤒</button>
+    </div>`;
+  document.body.appendChild(ui);
+  const $u = s => ui.querySelector(s);
+  const base = $u('#joy'), knob = $u('#joyKnob');
+  let joyId = null, cx = 0, cy = 0, lookId = null, lx = 0, ly = 0;
+
+  function moveJoy(t) {
+    let dx = (t.clientX - cx) / 50, dy = (t.clientY - cy) / 50;
+    const m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; }
+    joy.x = dx; joy.y = dy;
+    knob.style.transform = `translate(${dx * 38}px, ${dy * 38}px)`;
+  }
+  function look(t) {
+    const dx = t.clientX - lx, dy = t.clientY - ly;
+    lx = t.clientX; ly = t.clientY;
+    if (state === 'play') {
+      yaw -= dx * 0.005;
+      pitch = Math.max(-1.35, Math.min(1.35, pitch - dy * 0.005));
+    } else if (state === 'inspect' && inspecting) {
+      inspecting.ry += dx * 0.015; inspecting.rx += dy * 0.015; inspecting.idle = 0;
+    }
+  }
+  base.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0], r = base.getBoundingClientRect();
+    joyId = t.identifier; cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+    joy.active = true; moveJoy(t);
+  }, { passive: false });
+  renderer.domElement.addEventListener('touchstart', e => {
+    if (lookId !== null) return;
+    const t = e.changedTouches[0];
+    lookId = t.identifier; lx = t.clientX; ly = t.clientY;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) moveJoy(t);
+      else if (t.identifier === lookId) look(t);
+    }
+    if (state === 'play' || state === 'inspect') e.preventDefault();
+  }, { passive: false });
+  const endTouch = e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) { joyId = null; joy.active = false; joy.x = joy.y = 0; knob.style.transform = ''; }
+      if (t.identifier === lookId) lookId = null;
+    }
+  };
+  addEventListener('touchend', endTouch);
+  addEventListener('touchcancel', endTouch);
+
+  const tap = (id, fn) => $u(id).addEventListener('click', e => { e.stopPropagation(); actx?.resume?.(); fn(); });
+  tap('#tTake', () => {
+    if (state === 'inspect') endInspect(true);
+    else if (state === 'play' && hovered) {
+      if (addToCart(hovered.p, hovered.instanceId)) {
+        beep(1320, 0.07, 'square', 0.06);
+        toast(`Added ${hovered.p.name} – ${money(hovered.p.final_price)}`);
+        hovered = null;
+      }
+    } else toast('Point the circle at a product first');
+  });
+  tap('#tInspect', () => {
+    if (state === 'inspect') endInspect(false);
+    else if (state === 'play' && hovered) startInspect();
+    else toast('Point the circle at a product first');
+  });
+  tap('#tUse', () => { if (state === 'play') interact(); });
+  tap('#tJump', () => { if (state === 'play') jump(); });
+  tap('#tPause', () => {
+    if (state === 'inspect') endInspect(false);
+    if (state === 'play') showPause();
+  });
+
+  updateTouchUI = () => {
+    const on = state === 'play' || state === 'inspect';
+    ui.classList.toggle('show', on);
+    if (!on && joy.active) { joy.active = false; joy.x = joy.y = 0; knob.style.transform = ''; joyId = null; }
+    $u('#tTake').classList.toggle('ready', !!hovered || state === 'inspect');
+    const insp = state === 'inspect';
+    if (ui.dataset.insp !== String(insp)) {          // change the labels only when needed
+      ui.dataset.insp = String(insp);
+      $u('#tTake').innerHTML = insp ? '✅<small>Add</small>' : '🛒<small>Add</small>';
+      $u('#tInspect').textContent = insp ? '↩' : '🔍';
+    }
+    $u('#tUse').classList.toggle('ready', near(CASHIER_POINT, 2.4) || near(ADMIN_POINT, 2.2));
+  };
+}
+
+// ---------------------------------------------------------------------
 //  Main loop
 // ---------------------------------------------------------------------
 const clock = new THREE.Clock();
@@ -1802,6 +1928,7 @@ function loop() {
   if (state === 'inspect' && inspecting) updateInspect(dt);
   updateCartRig(dt);
   updateBubble(dt);
+  updateTouchUI();
 
   // sliding entrance doors
   entrance.open += (entrance.target - entrance.open) * Math.min(1, dt * 3);

@@ -247,3 +247,45 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 6px; margin-right: 3p
 .demo-badge b { color: #facc15; }
 .demo-badge button { border: 0; background: #334155; color: #fff; border-radius: 999px; padding: 2px 8px; cursor: pointer; font: inherit; }
 .demo-badge button:hover { background: #dc2626; }
+/* ================= phone mode (online demo only) ================= */
+html.phone, html.phone body { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+html.phone .modal, html.phone .modal * { touch-action: auto; -webkit-user-select: text; user-select: text; }
+#touchUI { position: fixed; inset: 0; z-index: 13; pointer-events: none; display: none; }
+#touchUI.show { display: block; }
+#joy { position: absolute; left: 22px; bottom: 26px; width: 130px; height: 130px; border-radius: 50%; pointer-events: auto;
+       background: rgba(15,23,42,.35); border: 2px solid rgba(255,255,255,.45); touch-action: none; }
+#joyKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+           background: rgba(255,255,255,.85); box-shadow: 0 2px 8px rgba(0,0,0,.4); transition: transform .05s; }
+.t-right { position: absolute; right: 18px; bottom: 22px; display: grid; grid-template-columns: repeat(2, auto); gap: 12px; align-items: end; pointer-events: auto; }
+.t-btn { width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(15,23,42,.55); color: #fff;
+         font: 700 1.4rem "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         pointer-events: auto; touch-action: manipulation; }
+.t-btn:active { transform: scale(.92); background: rgba(22,163,74,.8); }
+.t-btn small { font-size: .62rem; font-weight: 700; }
+.t-btn.big { width: 78px; height: 78px; }
+.t-btn.ready { background: rgba(22,163,74,.85); border-color: #bbf7d0; }
+#tUse.ready { background: rgba(250,204,21,.9); color: #111; animation: pulse 1.2s infinite; }
+#tPause { position: absolute; top: 60px; right: 14px; width: 44px; height: 44px; font-size: 1rem; }
+html.phone #cartBadge, html.phone #minimapLabel { padding: 6px 12px; font-size: .8rem; top: 10px; }
+html.phone #adminTag { top: 46px; }
+html.phone #hint { bottom: auto; top: 54px; font-size: .8rem; padding: 6px 12px; }
+html.phone #productTip { top: calc(50% + 18px); font-size: .78rem; padding: 6px 10px; min-width: 0; }
+html.phone .controls, html.phone .inspect-help { display: none; }
+html.phone .intro-card h1 { font-size: 2.2rem; }
+html.phone .pause-card { padding: 16px; max-height: 100vh; overflow: auto; }
+html.phone .pause-card h2 { font-size: 1.6rem; }
+html.phone .mini-cart { max-height: 30vh; }
+html.phone .inspect-card { top: 8px; right: 70px; transform: none; width: min(42vw, 280px); max-height: calc(100vh - 185px); overflow: auto; padding: 10px 12px; font-size: .75rem; animation: none; }
+html.phone .inspect-card .barcode, html.phone .inspect-card dl dt:nth-of-type(n+4), html.phone .inspect-card dl dd:nth-of-type(n+4) { display: none; }
+html.phone .inspect-card dl { margin: 6px 0; }
+html.phone .inspect-card h2 { font-size: 1.05rem; }
+html.phone .inspect-card .price { font-size: 1.3rem; }
+html.phone #scanPanel { width: 210px; top: 50px; left: 10px; font-size: .72rem; padding: 10px; }
+html.phone .scan-lines { max-height: 30vh; }
+html.phone .bubble { font-size: .78rem; max-width: 200px; }
+html.phone .demo-badge { bottom: auto; top: 46px; left: 10px; font-size: 10px; padding: 4px 8px; }
+html.phone .demo-badge .db-long { display: none; }
+html.phone .modal { max-height: 96vh; padding: 18px; }
+html.phone .scanner-modal .facebox { width: 150px; height: 150px; }
+html.phone .pin-pad button { height: 46px; }
+html.phone .pc-only { display: none; }
