@@ -444,7 +444,9 @@
 
   // ---------- phone mode (demo only): touch controls instead of mouse + keyboard ----------
   window.FM_PHONE = localStorage.getItem('fm_phone') === '1';
-  if (window.FM_PHONE) document.documentElement.classList.add('phone');
+  // touch controls are only for the 3D store; the admin page must stay a normal scrollable page
+  const isAdminPage = /admin\.(html|php)$/.test(location.pathname);
+  if (window.FM_PHONE && !isAdminPage) document.documentElement.classList.add('phone');
 
   // ---------- small "demo" badge: PIN, phone mode, reset ----------
   window.addEventListener('DOMContentLoaded', () => {
