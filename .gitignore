@@ -1,0 +1,8 @@
+# local backups / photos never go to GitHub
+*.bak
+backup_*.sql
+tmp_*
+*.jpg
+*.png
+.DS_Store
+Thumbs.db
