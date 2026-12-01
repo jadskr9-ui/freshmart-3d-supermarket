@@ -1143,7 +1143,9 @@ function updateHint() {
   let text = '';
   if (near(CASHIER_POINT, 2.4)) text = cart.size ? 'Press E to pay at the cashier' : 'Your basket is empty – grab some products first';
   else if (near(ADMIN_POINT, 2.2)) text = 'Press E for Face ID (staff only)';
-  else if (camera.position.z > 13.5) text = 'Exit is closed until you pay 🙂';
+  else if (camera.position.z > 13.5) text = cart.size
+    ? "You can't leave until you pay at the cashier 🛒"   // products in the cart
+    : 'Goodbye – see you again! 👋';                         // empty cart
   hint.textContent = text;
   hint.classList.toggle('hidden', !text);
 }
