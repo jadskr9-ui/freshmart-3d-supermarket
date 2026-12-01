@@ -1,0 +1,119 @@
+/* =====================================================================
+   FreshMart theme layer (made with the UI UX Pro Max design system)
+   Style: flat grocery · fresh green + food amber · Rubik / Nunito Sans
+   Loaded AFTER style.css / admin.css. It only changes how things look:
+   remove this file and its <link> to get the old look back.
+   ===================================================================== */
+:root {
+  --green: #047857;          /* primary – white text on it passes 4.5:1 */
+  --green-d: #065f46;        /* hover / pressed */
+  --green-soft: #ecfdf5;     /* soft backgrounds */
+  --green-ring: rgba(16, 185, 129, .45);
+  --amber: #d97706;          /* food accent */
+  --red: #dc2626;
+  --ink: #0f172a;
+  --muted: #475569;          /* stronger grey: readable on white */
+  --line: #d6ebe3;
+  --card: #ffffff;
+  --radius: 14px;
+  --font-body: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+  --font-head: "Rubik", "Segoe UI", system-ui, sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------- typography ---------- */
+html, body, .btn, input, select, button, .demo-badge, .btn.small-btn { font-family: var(--font-body); }
+h1, h2, h3, .brand, .intro-card h1, .pause-card h2, .modal h2, .stat b, .price,
+.inspect-card h2, .totals .grand, .pin-pad button, .t-btn { font-family: var(--font-head); letter-spacing: -.01em; }
+h1 { font-weight: 700; } h2, h3 { font-weight: 600; }
+body { line-height: 1.5; -webkit-font-smoothing: antialiased; }
+
+/* ---------- buttons: clear states, smooth 180 ms ---------- */
+button, .btn, select, label.pay-opt, [data-tab], .icon-btn, .link { cursor: pointer; }
+.btn { border-radius: 12px; font-weight: 700; letter-spacing: .01em;
+       transition: background-color .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease), transform .12s var(--ease), box-shadow .18s var(--ease); }
+.btn:hover:not(:disabled) { transform: none; }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn.danger:hover:not(:disabled) { background: #b91c1c; }
+.btn.secondary { background: #e7f3ee; color: var(--green-d); }
+.btn.secondary:hover:not(:disabled) { background: #d4ebe2; }
+.btn.big { border-radius: 14px; }
+
+/* keyboard focus that is always visible */
+:where(button, a, input, select, textarea, [tabindex], label.pay-opt):focus-visible {
+  outline: 3px solid var(--green-ring); outline-offset: 2px;
+}
+input:focus, select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-ring); }
+input, select { border-color: #cfe3db; border-radius: 10px; transition: border-color .18s, box-shadow .18s; min-height: 44px; }
+input[type=color] { min-height: 40px; padding: 3px; }
+input[type=checkbox] { min-height: 0; accent-color: var(--green); }
+label { color: var(--muted); font-weight: 600; }
+.small { color: var(--muted); }
+.link { color: var(--green); font-weight: 700; }
+
+/* ---------- store: intro, pause, HUD ---------- */
+#intro { background: radial-gradient(ellipse at center, rgba(4,120,87,.45), rgba(6,20,16,.94)); }
+.intro-card h1 span { color: #fbbf24; }
+.loader div { background: #fbbf24; }
+.overlay { background: rgba(6, 20, 16, .58); }
+#cartBadge, #minimapLabel, #adminTag { backdrop-filter: blur(6px); background: rgba(6, 20, 16, .78); border: 1px solid rgba(255,255,255,.12); }
+#cartBadge.bump { animation: bumpFresh .35s; }
+@keyframes bumpFresh { 40% { transform: scale(1.12); background: var(--green); } }
+#hint { background: #fbbf24; color: #1c1917; }
+#crosshair.active { border-color: #fbbf24; }
+#productTip { background: rgba(6, 20, 16, .9); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; }
+#toast { background: #052e24; border: 1px solid rgba(255,255,255,.12); font-weight: 600; }
+.mini-cart { border: 1px solid rgba(255,255,255,.12); }
+
+/* ---------- modals & cards: flat, clean borders ---------- */
+.modal { border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(2, 44, 34, .28); border-radius: 18px; }
+.modal h2 { font-size: 1.45rem; }
+.close { width: 44px; height: 44px; border-radius: 10px; top: 6px; right: 6px; transition: background .18s; }
+.close:hover { background: var(--green-soft); color: var(--ink); }
+.cart-list, .slot-products { border-color: var(--line); }
+.cart-item { border-color: var(--line); }
+.totals .grand { border-top-color: var(--line); }
+.pay-opt span { border-color: var(--line); transition: border-color .18s, background .18s; }
+.pay-opt span:hover { border-color: #9fd3bf; }
+.pay-opt input:checked + span { border-color: var(--green); background: var(--green-soft); box-shadow: 0 0 0 3px rgba(4,120,87,.12); }
+.earn { background: #fef3c7; color: #92400e !important; }
+.inspect-card { border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(2, 44, 34, .3); }
+.pin-pad button { border-color: var(--line); background: #f6fbf9; transition: background .15s, transform .1s; }
+.pin-pad button:hover { background: var(--green-soft); }
+.pin-pad .ok { background: var(--green); border-color: var(--green); }
+.pin-pad .ok:hover { background: var(--green-d); }
+
+/* ---------- admin panel ---------- */
+body.admin { background: #f3faf7; color: var(--ink); }
+.side { background: #052e24; }
+.brand { letter-spacing: -.02em; }
+.side nav button { display: flex; align-items: center; gap: 10px; color: #c7e6da; font-weight: 600; min-height: 44px;
+                   transition: background .18s var(--ease), color .18s var(--ease); }
+.side nav button:hover { background: rgba(255,255,255,.07); color: #fff; }
+.side nav button.active { background: var(--green); color: #fff; }
+.nav-ico { width: 20px; height: 20px; flex: 0 0 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.ghost-dark { border-color: rgba(255,255,255,.22); }
+.btn.ghost-dark:hover { background: rgba(255,255,255,.08); }
+main h1 { font-size: 1.85rem; }
+.panel, .stat, .order { box-shadow: none; border: 1px solid var(--line); }
+.stat span { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 700; color: var(--muted); }
+.stat b { font-weight: 700; }
+th { background: #f0f8f5; color: #3f5a51; }
+th, td { border-bottom-color: #e3f0ea; }
+tbody tr:hover td, table tr:hover td { background: #fafdfb; }
+.icon-btn { min-width: 40px; min-height: 40px; border-radius: 10px; background: #eef6f2; transition: background .15s; }
+.icon-btn:hover { background: #dcefe6; }
+.pill.ok { background: #d1fae5; color: #065f46; }
+.rules div { background: #fff7ed; border-color: #fed7aa; }
+.rules b { color: #b45309; }
+.quick-qty button { border-color: var(--line); background: #f6fbf9; min-height: 40px; }
+.quick-qty button:hover { background: var(--green-soft); }
+.m-slot.free { color: var(--green); border-color: var(--green); }
+.m-entrance { background: var(--green); }
+.m-slot.sel { outline-color: #fbbf24; }
+
+/* ---------- respect "reduce motion" ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+                           transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
