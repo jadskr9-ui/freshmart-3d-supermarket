@@ -998,7 +998,8 @@ function updateCartRig(dt) {
   cartRig.visible = state !== 'cinematic' && state !== 'intro' && !IS_ADMIN && cart.size > 0;
   cartRig.children.forEach(c => { c.visible = true; });    // hands back on the handle
   cartRig.position.set(camera.position.x, 0, camera.position.z);
-  cartRig.rotation.y = yaw;
+  updateCartSwing(dt);
+  cartRig.rotation.y = yaw + cartOff;
   const turn = (yaw - lastYaw) / Math.max(dt, 0.001);
   lastYaw = yaw;
   cartSway += (THREE.MathUtils.clamp(-turn * 0.02, -0.06, 0.06) - cartSway) * Math.min(1, dt * 6);
@@ -1012,17 +1013,35 @@ function updateCartRig(dt) {
   }
 }
 
-/** True if the cart (in front of you) would hit a shelf or wall. */
-function cartBlocked(x, z) {
-  if (!cartRig.visible) return false;                  // no cart, nothing to bump
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  for (const d of [1.0, 1.75]) {
-    const cx = x + fx * d, cz = z + fz * d;
-    for (const c of colliders) {
-      if (cx + 0.3 > c.minX && cx - 0.3 < c.maxX && cz + 0.3 > c.minZ && cz - 0.3 < c.maxZ) return true;
+/** How deep the cart would be inside shelves/walls if you stood at (x, z) with the cart turned to angle a (0 = not touching). */
+function cartDepth(x, z, a) {
+  if (!cartRig.visible) return 0;                      // no cart, nothing to bump
+  const fx = -Math.sin(a), fz = -Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a);
+  let depth = 0;
+  for (const d of [0.8, 1.1, 1.45, 1.85])              // points all over the cart: front to back...
+    for (const w of [-0.32, 0, 0.32]) {                // ...and left to right
+      const px = x + fx * d + rx * w, pz = z + fz * d + rz * w;
+      for (const c of colliders) {
+        const m = Math.min(px - c.minX, c.maxX - px, pz - c.minZ, c.maxZ - pz) + 0.04;
+        if (m > 0) depth += m;
+      }
     }
+  return depth;
+}
+
+// When you turn towards a shelf, the cart swings to your side instead of going through it
+let cartOff = 0;                                       // cart angle compared to where you look
+const SWINGS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75, 2.1, -2.1];
+function updateCartSwing(dt) {
+  const { x, z } = camera.position;
+  let target = cartOff, best = Infinity;
+  for (const o of SWINGS) {
+    const d = cartDepth(x, z, yaw + o);
+    // prefer straight ahead, then the side the cart is already on
+    const cost = d * 100 + Math.abs(o) + (o && Math.sign(o) !== Math.sign(cartOff || o) ? 0.5 : 0);
+    if (cost < best) { best = cost; target = o; }
   }
-  return false;
+  cartOff += (target - cartOff) * Math.min(1, dt * 9);
 }
 
 const cartTotals = () => {
@@ -1306,8 +1325,8 @@ function updateMovement(dt) {
     const dz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed * dt;
     const p = camera.position;
     // the cart in front must not go into shelves (if it already touches one, you can still back away)
-    const cartFree = (x, z) => cartStuck || !cartBlocked(x, z);
-    const cartStuck = cartBlocked(p.x, p.z);
+    const now = cartDepth(p.x, p.z, yaw + cartOff);
+    const cartFree = (x, z) => { const d = cartDepth(x, z, yaw + cartOff); return d === 0 || d < now; };
     if (!blocked(p.x + dx, p.z) && cartFree(p.x + dx, p.z)) p.x += dx;
     if (!blocked(p.x, p.z + dz) && cartFree(p.x, p.z + dz)) p.z += dz;
     if (jumpY === 0) bobT += dt * speed * 2.2;
