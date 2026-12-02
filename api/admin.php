@@ -165,6 +165,11 @@ case 'save_product':
     $exp   = ($in['expiry_date'] ?? '') ?: null;
     $color = preg_match('/^#[0-9a-fA-F]{6}$/', $in['color'] ?? '') ? $in['color'] : '#3b82f6';
     $shape = in_array($in['shape'] ?? '', ['box','bottle','can','bag'], true) ? $in['shape'] : 'box';
+    $brand = mb_substr(trim($in['brand'] ?? ''), 0, 50);
+    $image = trim($in['image'] ?? '');                        // small JPEG/PNG photo as a data URL, or '' for none
+    if ($image !== '' && (!preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $image) || strlen($image) > 400000))
+        json_out(['error' => 'The photo must be a JPG/PNG image (it is made smaller automatically).'], 422);
+    $image = $image === '' ? null : $image;
     if ($name === '' || $cat === '' || $price <= 0) json_out(['error' => 'Name, category and a price above 0 are required.'], 422);
 
     if ($stock < 0) json_out(['error' => 'Stock cannot be negative.'], 422);
@@ -174,12 +179,12 @@ case 'save_product':
         $old = $pdo->prepare('SELECT stock FROM products WHERE id=?');
         $old->execute([$id]);
         $diff = $stock - (int)$old->fetchColumn();
-        $pdo->prepare('UPDATE products SET name=?, category=?, price=?, stock=?, expiry_date=?, color=?, shape=? WHERE id=?')
-            ->execute([$name, $cat, $price, $stock, $exp, $color, $shape, $id]);
+        $pdo->prepare('UPDATE products SET name=?, brand=?, category=?, price=?, stock=?, expiry_date=?, color=?, shape=?, image=? WHERE id=?')
+            ->execute([$name, $brand, $cat, $price, $stock, $exp, $color, $shape, $image, $id]);
         if ($diff !== 0) log_stock($pdo, $id, $diff, 'adjust', 'Changed in product form');
     } else {
-        $pdo->prepare('INSERT INTO products (name, category, price, stock, expiry_date, color, shape) VALUES (?,?,?,?,?,?,?)')
-            ->execute([$name, $cat, $price, $stock, $exp, $color, $shape]);
+        $pdo->prepare('INSERT INTO products (name, brand, category, price, stock, expiry_date, color, shape, image) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([$name, $brand, $cat, $price, $stock, $exp, $color, $shape, $image]);
         log_stock($pdo, (int)$pdo->lastInsertId(), $stock, 'new', 'New product');
     }
     json_out(['ok' => true]);

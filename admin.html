@@ -181,7 +181,10 @@
       <button type="button" class="close" data-close>&times;</button>
       <h2 id="pmTitle">Add product</h2>
       <input type="hidden" name="id">
-      <label>Name <input name="name" required></label>
+      <div class="two">
+        <label>Brand <input name="brand" placeholder="e.g. Tannourine" maxlength="50"></label>
+        <label>Product <input name="name" required placeholder="e.g. Mineral Water 1.5L"></label>
+      </div>
       <label>Category <input name="category" list="catList" required></label>
       <datalist id="catList"></datalist>
       <div class="two">
@@ -195,6 +198,16 @@
         </label>
       </div>
       <label>Package colour <input name="color" type="color" value="#3b82f6" style="height:44px"></label>
+      <input type="hidden" name="image">
+      <div class="photo-field">
+        <div id="photoPreview" class="photo-preview"></div>
+        <div>
+          <b>Product photo</b>
+          <p class="small">Take a photo of the real product (front side, on a plain background). It is shown on the package in the 3D store.</p>
+          <label class="btn secondary photo-btn">Choose photo<input id="photoFile" type="file" accept="image/*" hidden></label>
+          <button type="button" class="btn ghost-light" id="photoRemove">Remove</button>
+        </div>
+      </div>
       <p class="small" id="salePreview"></p>
       <p class="error" id="pmError"></p>
       <button class="btn full">Save product</button>

@@ -115,6 +115,29 @@ function migrate(PDO $pdo): void {
             }
         }
     }
+
+    // ---- brands + product photos (Tannourine / Sannine / Aquafina ...) ----
+    if (!column_exists($pdo, 'products', 'image'))
+        $pdo->exec('ALTER TABLE products ADD COLUMN image MEDIUMTEXT NULL AFTER shape');
+    if (!column_exists($pdo, 'products', 'brand')) {
+        $pdo->exec("ALTER TABLE products ADD COLUMN brand VARCHAR(50) NOT NULL DEFAULT '' AFTER name");
+        require_once __DIR__ . '/catalog.php';
+        $find = $pdo->prepare("SELECT id FROM products WHERE (name = ? OR name = ?) AND brand = '' ORDER BY id LIMIT 1");
+        $set  = $pdo->prepare('UPDATE products SET name = ?, brand = ? WHERE id = ?');
+        $add  = $pdo->prepare('INSERT INTO products (name, brand, category, price, stock, expiry_date, color, shape)
+                               VALUES (?,?,?,?,?,?,?,?)');
+        $log  = $pdo->prepare("INSERT INTO stock_movements (product_id, change_qty, stock_after, reason, note) VALUES (?,?,?,'new','New brand')");
+        foreach (BRAND_CATALOG as [$name, $cat, $shape, $days, $brands, $old]) {
+            $find->execute([$name, $old ?? $name]);
+            $id = $find->fetchColumn();
+            foreach ($brands as $i => [$brand, $price, $stock, $color]) {
+                if ($i === 0 && $id) { $set->execute([$name, $brand, $id]); continue; }   // the product you already have
+                $d = $days === null ? null : ($i === 0 ? $days : ($days <= 14 ? $days + 12 : $days + 30));
+                $add->execute([$name, $brand, $cat, $price, $stock, $d === null ? null : date('Y-m-d', strtotime("+$d days")), $color, $shape]);
+                $log->execute([(int)$pdo->lastInsertId(), $stock, $stock]);
+            }
+        }
+    }
 }
 
 /** slot key => section id, read from sections.shelves */

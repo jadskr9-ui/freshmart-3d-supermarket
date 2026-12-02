@@ -420,11 +420,81 @@ const staffDoor = { open: 0, target: 0, pivot: null, scanner: null };
 // ---------------------------------------------------------------------
 //  Products on shelves
 // ---------------------------------------------------------------------
+/** Joins several geometries into one; each piece keeps its own material slot. */
+function mergeParts(parts) {
+  const geos = parts.map(g => g.index ? g.toNonIndexed() : g);
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const arrs = geos.map(g => g.getAttribute(name).array);
+    const all = new Float32Array(arrs.reduce((n, a) => n + a.length, 0));
+    let o = 0;
+    for (const a of arrs) { all.set(a, o); o += a.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(all, name === 'uv' ? 2 : 3));
+  }
+  let start = 0;
+  geos.forEach((g, i) => {
+    const n = g.getAttribute('position').count;
+    out.addGroup(start, n, i);
+    start += n;
+  });
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** Bottle: label in the middle, plastic shoulders, neck and a cap.  Groups: 0 label, 1 plastic, 2 cap */
+function bottleGeometry() {
+  const R = 0.052, H = 0.32, y0 = -H / 2;
+  const body = new THREE.CylinderGeometry(R, R, 0.15, 28, 1, true, Math.PI, Math.PI * 2);
+  body.translate(0, y0 + 0.035 + 0.075, 0);
+  const prof = [                                   // bottom + shoulders + neck (outline turned around the axis)
+    [0, y0], [R * 0.78, y0], [R * 0.97, y0 + 0.008], [R, y0 + 0.02], [R, y0 + 0.035],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const bottom = new THREE.LatheGeometry(prof, 28);
+  const top = new THREE.LatheGeometry([
+    [R, y0 + 0.185], [R * 0.98, y0 + 0.205], [R * 0.85, y0 + 0.228], [R * 0.6, y0 + 0.25],
+    [R * 0.38, y0 + 0.266], [R * 0.33, y0 + 0.28], [R * 0.33, y0 + 0.29],
+  ].map(([x, y]) => new THREE.Vector2(x, y)), 28);
+  const cap = new THREE.CylinderGeometry(R * 0.4, R * 0.4, 0.03, 20);
+  cap.translate(0, y0 + 0.305, 0);
+  return mergeParts([body, mergeParts([bottom, top]), cap]);
+}
+
+/** Can: printed body + metal lids with a rim.  Groups: 0 label, 1 metal */
+function canGeometry() {
+  const R = 0.065, H = 0.17, y0 = -H / 2;
+  const body = new THREE.CylinderGeometry(R, R, H - 0.02, 28, 1, true, Math.PI, Math.PI * 2);
+  // lid outline from the middle to the rim (the bottom one is the same, upside down and in the other order)
+  const lid = s => {
+    const pts = [[0, H / 2 - 0.006], [R * 0.86, H / 2 - 0.006], [R * 0.9, H / 2], [R * 0.97, H / 2], [R, H / 2 - 0.01]]
+      .map(([x, y]) => new THREE.Vector2(x, s * y));
+    return new THREE.LatheGeometry(s > 0 ? pts.reverse() : pts, 28);
+  };
+  return mergeParts([body, mergeParts([lid(1), lid(-1)])]);
+}
+
+/** Crinkled bag (chips, bread, rice): puffy in the middle, sealed flat at top and bottom. */
+function bagGeometry() {
+  const W = 0.26, H = 0.34, D = 0.1;
+  const g = new THREE.BoxGeometry(W, H, D, 10, 16, 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / (W / 2), y = p.getY(i) / (H / 2);
+    const ay = Math.abs(y), seal = 0.86;
+    let k = 1 - Math.pow(Math.abs(x), 6) * 0.8;                   // thinner at the left/right edges
+    k *= ay > seal ? 0.06 : 1 - Math.pow(ay / seal, 3) * 0.75;    // flat seal at top and bottom
+    p.setZ(i, p.getZ(i) * k);
+    if (ay > seal) p.setX(i, p.getX(i) * 1.02);                    // the seal is a bit wider
+    p.setZ(i, p.getZ(i) + Math.sin(x * 9 + y * 5) * 0.002);        // crinkles
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 const SHAPES = {
-  box:    { geo: new THREE.BoxGeometry(0.2, 0.28, 0.14),            w: 0.2,  h: 0.28, round: false },
-  bag:    { geo: new THREE.BoxGeometry(0.26, 0.34, 0.1),            w: 0.26, h: 0.34, round: false },
-  bottle: { geo: new THREE.CylinderGeometry(0.04, 0.06, 0.32, 18),  w: 0.13, h: 0.32, round: true },
-  can:    { geo: new THREE.CylinderGeometry(0.065, 0.065, 0.17, 18), w: 0.14, h: 0.17, round: true },
+  box:    { geo: new THREE.BoxGeometry(0.2, 0.28, 0.14), w: 0.2,  h: 0.28, round: false },
+  bag:    { geo: bagGeometry(),                          w: 0.26, h: 0.34, round: false },
+  bottle: { geo: bottleGeometry(),                       w: 0.13, h: 0.32, round: true },
+  can:    { geo: canGeometry(),                          w: 0.14, h: 0.17, round: true },
 };
 
 const productGroup = new THREE.Group();
@@ -432,47 +502,176 @@ scene.add(productGroup);
 let pickables = [];
 const productMeshes = new Map();       // id -> InstancedMesh
 
-function labelTexture(p) {
-  const [c, g] = canvas(256, 256);
-  g.fillStyle = p.color; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(0, 78, 256, 104);
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = isLight(p.color) ? '#0f172a' : '#ffffff';
-  fitFont(g, p.category.toUpperCase(), 230, 24, '700');
-  g.fillText(p.category.toUpperCase(), 128, 42);
-  // product name, max 2 lines
-  g.fillStyle = '#0f172a';
-  const words = p.name.split(' ');
-  let size = 38, lines;
-  do {
-    g.font = `800 ${size}px "Segoe UI", Arial`;
-    lines = [''];
-    for (const w of words) {
-      const test = (lines[lines.length - 1] + ' ' + w).trim();
-      if (g.measureText(test).width > 236 && lines[lines.length - 1]) lines.push(w);
-      else lines[lines.length - 1] = test;
-    }
-    size -= 3;
-  } while ((lines.length > 2 || lines.some(l => g.measureText(l).width > 240)) && size > 12);
-  lines.forEach((l, i) => g.fillText(l, 128, 130 + (i - (lines.length - 1) / 2) * (size + 6)));
-  if (p.on_sale) {
-    g.fillStyle = '#dc2626'; g.beginPath(); g.arc(204, 214, 42, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fde047'; g.font = '900 30px "Segoe UI", Arial';
-    g.fillText(`-${p.discount}%`, 204, 216);
-  }
-  return toTexture(c);
+/** Label colours per brand (text colour, accent). Other brands get colours from the package colour. */
+const BRAND_STYLE = {
+  'Candia': ['#1d4ed8', '#60a5fa'], 'Taanayel': ['#15803d', '#f59e0b'], 'Almarai': ['#0f766e', '#1d4ed8'],
+  'Dairy Khoury': ['#b91c1c', '#1d4ed8'], 'Kraft': ['#ffffff', '#dc2626'], 'President': ['#ffffff', '#e11d48'],
+  'Lurpak': ['#1e3a8a', '#94a3b8'], 'Maccaw': ['#ffffff', '#16a34a'], 'Tropicana': ['#ffffff', '#15803d'],
+  'Pepsi': ['#ffffff', '#dc2626'], 'Coca-Cola': ['#ffffff', '#ffffff', 'italic'], 'Tannourine': ['#1d4ed8', '#38bdf8'],
+  'Sannine': ['#0369a1', '#22c55e'], 'Aquafina': ['#1e3a8a', '#3b82f6'], 'Lipton': ['#b91c1c', '#ffffff'],
+  'Nestea': ['#7c2d12', '#f59e0b'], 'Red Bull': ['#dc2626', '#1e3a8a'], 'Monster': ['#84cc16', '#84cc16'],
+  'XXL': ['#facc15', '#dc2626'], "Lay's": ['#dc2626', '#ffffff'], 'Master': ['#ffffff', '#facc15'],
+  'Cadbury': ['#ffffff', '#fbbf24', 'italic'], 'Milka': ['#ffffff', '#ffffff'], 'Galaxy': ['#fbbf24', '#a16207', 'italic'],
+  'Oreo': ['#ffffff', '#93c5fd'], 'Gandour': ['#ffffff', '#facc15'], 'Pop Secret': ['#facc15', '#ffffff'],
+  'Act II': ['#ffffff', '#facc15'], "Snyder's": ['#ffffff', '#facc15'], 'Barilla': ['#ffffff', '#dc2626'],
+  'Panzani': ['#1e3a8a', '#dc2626'], "Ben's Original": ['#ffffff', '#1e3a8a'], 'Sunwhite': ['#b91c1c', '#1d4ed8'],
+  'Al Wadi Al Akhdar': ['#fde68a', '#84cc16'], 'Zejd': ['#3f6212', '#a16207'], 'Bertolli': ['#ffffff', '#fbbf24'],
+  'Cortas': ['#ffffff', '#facc15'], 'Al Alali': ['#ffffff', '#facc15'], 'Rio Mare': ['#ffffff', '#dc2626'],
+  'Wooden Bakery': ['#fde68a', '#a16207'], "Moulin d'Or": ['#facc15', '#ffffff'], '7 Days': ['#ffffff', '#facc15'],
+  'Abou Arab': ['#ffffff', '#fde68a'], 'Fairy': ['#ffffff', '#fde047'], 'Pril': ['#ffffff', '#1d4ed8'],
+  'Fine': ['#ffffff', '#ffffff'], 'Bounty': ['#1e40af', '#0ea5e9'], 'Ariel': ['#ffffff', '#dc2626'],
+  'Persil': ['#ffffff', '#15803d'], 'Tide': ['#1e3a8a', '#facc15'], 'Head & Shoulders': ['#ffffff', '#93c5fd'],
+  'Pantene': ['#1e3a8a', '#a16207'], 'Garnier': ['#ffffff', '#84cc16'], 'Colgate': ['#ffffff', '#ffffff'],
+  'Signal': ['#1d4ed8', '#dc2626'], 'Sensodyne': ['#ffffff', '#f97316'],
+};
+
+function shade(hex, k) {             // k < 0 darker, k > 0 lighter
+  const n = parseInt(hex.slice(1), 16);
+  const f = c => Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k);
+  return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`;
 }
 
-function productMaterials(p) {
-  const tex = labelTexture(p);
-  const side = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.5 });
-  const label = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
-  if (SHAPES[p.shape]?.round) {
-    tex.wrapS = THREE.RepeatWrapping; tex.repeat.x = 2;
-    label.metalness = p.shape === 'can' ? 0.5 : 0.1;
-    return [label, side, side];
+function brandStyle(p) {
+  const [fg, accent, font] = BRAND_STYLE[p.brand] || [];
+  const light = isLight(p.color);
+  return {
+    bg: p.color,
+    fg: fg || (light ? '#0f172a' : '#ffffff'),
+    accent: accent || (light ? shade(p.color, -0.35) : shade(p.color, 0.45)),
+    italic: font === 'italic',
+  };
+}
+
+const PHOTOS = new Map();             // product id -> loaded <img> of the admin's photo
+
+/** Writes text that always fits in maxW (shrinks the font). */
+function fitText(g, text, x, y, maxW, size, weight = '800', family = '"Rubik", "Segoe UI", Arial') {
+  let s = size;
+  do { g.font = `${weight} ${s}px ${family}`; s -= 1; } while (g.measureText(text).width > maxW && s > 8);
+  g.fillText(text, x, y);
+}
+
+/** "Mineral Water 1.5L" -> ["Mineral Water", "1.5L"] */
+function splitSize(name) {
+  const m = name.match(/\s(\d+(?:\.\d+)?\s?(?:ml|l|g|kg)|x\d+)$/i);
+  return m ? [name.slice(0, m.index), m[1]] : [name, ''];
+}
+
+/** The front of the package, drawn in the box (x, y, w, h) of a canvas. */
+function drawFront(g, x, y, w, h, p) {
+  const st = brandStyle(p);
+  const img = PHOTOS.get(p.id);
+  g.save();
+  g.beginPath(); g.rect(x, y, w, h); g.clip();
+  if (img) {                                            // real photo of the product
+    g.fillStyle = '#ffffff'; g.fillRect(x, y, w, h);
+    const k = Math.max(w / img.width, h / img.height);  // fill the label
+    const iw = img.width * k, ih = img.height * k;
+    g.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+  } else {
+    const grad = g.createLinearGradient(x, y, x, y + h);
+    grad.addColorStop(0, shade(st.bg, 0.12)); grad.addColorStop(1, shade(st.bg, -0.12));
+    g.fillStyle = grad; g.fillRect(x, y, w, h);
+    // a wave of the brand's accent colour
+    g.fillStyle = st.accent; g.globalAlpha = 0.85;
+    g.beginPath(); g.moveTo(x, y + h * 0.62);
+    g.bezierCurveTo(x + w * 0.3, y + h * 0.5, x + w * 0.65, y + h * 0.8, x + w, y + h * 0.6);
+    g.lineTo(x + w, y + h * 0.7);
+    g.bezierCurveTo(x + w * 0.65, y + h * 0.9, x + w * 0.3, y + h * 0.6, x, y + h * 0.72);
+    g.closePath(); g.fill(); g.globalAlpha = 1;
+    // brand name: big, with a soft shadow like printed packaging
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = h * 0.02; g.shadowOffsetY = h * 0.008;
+    g.fillStyle = st.fg;
+    fitText(g, p.brand || p.category, x + w / 2, y + h * 0.3, w * 0.88, h * 0.2, st.italic ? 'italic 800' : '800');
+    g.shadowColor = 'transparent';
+    // product name + size
+    const [prod, size] = splitSize(p.product || p.name);
+    g.fillStyle = isLight(st.bg) ? '#1e293b' : '#ffffff';
+    fitText(g, prod, x + w / 2, y + h * 0.5, w * 0.86, h * 0.085, '700', '"Nunito Sans", "Segoe UI", Arial');
+    if (size) {
+      g.font = `800 ${Math.round(h * 0.07)}px "Rubik", Arial`;
+      const tw = g.measureText(size).width + h * 0.08;
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.roundRect(x + w / 2 - tw / 2, y + h * 0.8, tw, h * 0.1, h * 0.05); g.fill();
+      g.fillStyle = '#0f172a'; g.fillText(size, x + w / 2, y + h * 0.853);
+    }
   }
-  return [side, side, side, side, label, side];
+  g.restore();
+  if (p.on_sale) {                                      // the shop's sale sticker
+    const r = Math.min(w, h) * 0.17, cx = x + w - r * 1.1, cy = y + r * 1.1;
+    g.fillStyle = '#dc2626'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fde047'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    fitText(g, `-${p.discount}%`, cx, cy + 1, r * 1.7, r * 0.8, '900');
+  }
+}
+
+/** Back of the package: ingredients lines + barcode. */
+function drawBack(g, x, y, w, h, p) {
+  g.fillStyle = shade(p.color, isLight(p.color) ? -0.04 : 0.85); g.fillRect(x, y, w, h);
+  g.fillStyle = '#ffffff'; g.fillRect(x + w * 0.1, y + h * 0.1, w * 0.8, h * 0.45);
+  g.fillStyle = '#64748b';
+  for (let i = 0; i < 6; i++) g.fillRect(x + w * 0.16, y + h * (0.16 + i * 0.06), w * (i % 3 === 2 ? 0.4 : 0.66), h * 0.02);
+  g.fillStyle = '#ffffff'; g.fillRect(x + w * 0.2, y + h * 0.64, w * 0.6, h * 0.26);
+  g.fillStyle = '#000000';
+  const code = barcodeFor(p.id);
+  for (let i = 0, bx = x + w * 0.24; i < 30 && bx < x + w * 0.76; i++) {
+    const bw = (Number(code[i % code.length]) % 3 + 1) * w * 0.006;
+    g.fillRect(bx, y + h * 0.67, bw, h * 0.17); bx += bw + w * 0.008;
+  }
+}
+
+/** Builds the materials for one product, matching the parts of its shape. */
+function productMaterials(p) {
+  const st = brandStyle(p);
+  const shape = p.shape in SHAPES ? p.shape : 'box';
+  const printed = (map, rough = 0.5, extra = {}) => new THREE.MeshStandardMaterial({ map, roughness: rough, ...extra });
+
+  if (shape === 'bottle' || shape === 'can') {
+    // the label goes all around: front in the middle, back on the other side
+    const [c, g] = canvas(512, 256);
+    drawBack(g, 0, 0, 128, 256, p); drawBack(g, 384, 0, 128, 256, p);
+    g.fillStyle = shade(st.bg, -0.05); g.fillRect(118, 0, 10, 256); g.fillRect(384, 0, 10, 256);
+    drawFront(g, 128, 0, 256, 256, p);
+    const label = printed(toTexture(c), shape === 'can' ? 0.35 : 0.4, { metalness: shape === 'can' ? 0.25 : 0 });
+    if (shape === 'can') return [label, new THREE.MeshStandardMaterial({ color: 0xd4d8de, metalness: 0.75, roughness: 0.3, side: THREE.DoubleSide })];
+    const water = /water/i.test(p.name);
+    const plastic = new THREE.MeshStandardMaterial(water
+      ? { color: 0xbfe6ff, roughness: 0.08, transparent: true, opacity: 0.55, side: THREE.DoubleSide }
+      : { color: p.color, roughness: 0.25, side: THREE.DoubleSide });
+    const cap = new THREE.MeshStandardMaterial({ color: st.accent === '#ffffff' ? st.fg : st.accent, roughness: 0.45 });
+    return [label, plastic, cap];
+  }
+
+  // box and bag: printed front, back, and coloured sides with the brand name
+  const [fc, fg] = canvas(320, 448);
+  drawFront(fg, 0, 0, 320, 448, p);
+  const front = printed(toTexture(fc), shape === 'bag' ? 0.28 : 0.55, { metalness: shape === 'bag' ? 0.15 : 0 });
+  const [bc, bg] = canvas(160, 224);
+  drawBack(bg, 0, 0, 160, 224, p);
+  const back = printed(toTexture(bc), 0.6);
+  if (shape === 'bag') return [front, front, front, front, front, back];   // the bag is one printed foil
+  const [sc, sg] = canvas(96, 192);
+  sg.fillStyle = st.bg; sg.fillRect(0, 0, 96, 192);
+  sg.fillStyle = st.accent; sg.fillRect(0, 150, 96, 14);
+  sg.save(); sg.translate(48, 96); sg.rotate(-Math.PI / 2);
+  sg.fillStyle = st.fg; sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  fitText(sg, p.brand || p.category, 0, 0, 170, 40, st.italic ? 'italic 800' : '800');
+  sg.restore();
+  const side = printed(toTexture(sc), 0.6);
+  const plain = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.6 });
+  return [side, side, plain, plain, front, back];
+}
+
+/** Loads the admin's product photos before the shelves are filled. */
+function loadPhotos(list) {
+  for (const p of list) if (!p.image) PHOTOS.delete(p.id);
+  return Promise.all(list.filter(p => p.image && PHOTOS.get(p.id)?.src !== p.image).map(p => new Promise(done => {
+    const img = new Image();
+    img.onload = () => { PHOTOS.set(p.id, img); done(); };
+    img.onerror = done;
+    img.src = p.image;
+  })));
 }
 
 function priceTag(p) {
@@ -524,7 +723,7 @@ function fillFace(f, list) {
         mesh.setMatrixAt(k, m4);
       }
     }
-    mesh.userData = { product: p, hidden: [] };
+    mesh.userData = { product: p, hidden: [], home: facePoint(f, centre, 1.0, 0.7) };   // where you stand to put it back
     productGroup.add(mesh);
     pickables.push(mesh);
     productMeshes.set(p.id, mesh);
@@ -662,6 +861,30 @@ function removeFromCart(p) {
   cartOrder.splice(cartOrder.lastIndexOf(p.id), 1);
   putBackOnShelf(p);
   updateCartHud();
+}
+
+/** A product from your cart whose shelf spot is right in front of you (so you can put it back there). */
+function returnable() {
+  if (!cart.size) return null;
+  if (hovered && cart.has(hovered.p.id)) return hovered.p;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  let best = null, bd = 1.9;
+  for (const { p } of cart.values()) {
+    const h = productMeshes.get(p.id)?.userData.home;
+    if (!h) continue;
+    const dx = h.x - camera.position.x, dz = h.z - camera.position.z, d = Math.hypot(dx, dz);
+    if (d < bd && (d < 0.6 || (dx * fx + dz * fz) / d > 0.35)) { bd = d; best = p; }
+  }
+  return best;
+}
+
+/** Q (or the phone button): put one product back in its place on the shelf. */
+function putBack() {
+  const p = returnable();
+  if (!p) { toast(cart.size ? 'Go to the shelf where you took it to put it back' : 'Your cart is empty'); return; }
+  removeFromCart(p);
+  beep(660, 0.07, 'triangle', 0.06);
+  toast(`↩ Put back ${p.name}`);
 }
 
 function clearCart() {
@@ -897,6 +1120,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (state === 'play' && e.code === 'Space') { e.preventDefault(); jump(); }
   else if (state === 'play' && e.code === 'KeyE') interact();
+  else if (state === 'play' && e.code === 'KeyQ') putBack();
   else if (state === 'play' && e.code === 'KeyF' && hovered) startInspect();
   else if (state === 'inspect' && e.code === 'KeyF') endInspect(false);
 });
@@ -970,7 +1194,7 @@ function startInspect() {
   const freshColor = days === null || days > 14 ? '#22c55e' : days > 7 ? '#eab308' : '#ef4444';
   const left = p.stock - (cart.get(p.id)?.qty || 0);
   $('#inspectCard').innerHTML = `
-    <div class="cat">${esc(p.category)}</div>
+    <div class="cat">${p.brand ? esc(p.brand) + ' · ' : ''}${esc(p.category)}</div>
     <h2>${esc(p.name)}</h2>
     <div class="price">${p.on_sale ? `<s>${money(p.price)}</s>` : ''}${money(p.final_price)}
       ${p.on_sale ? `<span class="badge">-${p.discount}%</span>` : ''}</div>
@@ -1126,7 +1350,8 @@ function updateHover() {
       + (p.on_sale ? `<span class="old">${money(p.price)}</span>` : '') + `<b>${money(p.final_price)}</b>`
       + `<small>${exp} · ${left} left</small>`
       + (PHONE ? `<div class="tip-keys"><span>🛒 Add</span><span>🔍 Inspect</span></div>`
-               : `<div class="tip-keys"><span><kbd>Left-click</kbd> Add to cart</span><span><kbd>Right-click</kbd> Inspect</span></div>`);
+               : `<div class="tip-keys"><span><kbd>Left-click</kbd> Add to cart</span><span><kbd>Right-click</kbd> Inspect</span>`
+                 + (cart.has(p.id) ? `<span><kbd>Q</kbd> Put back</span>` : '') + `</div>`);
     tip.classList.remove('hidden');
     $('#crosshair').classList.add('active');
   } else {
@@ -1146,6 +1371,10 @@ function updateHint() {
   else if (camera.position.z > 13.5) text = cart.size
     ? "You can't leave until you pay at the cashier 🛒"   // products in the cart
     : 'Goodbye – see you again! 👋';                         // empty cart
+  else if (!hovered && state === 'play') {
+    const p = returnable();
+    if (p) text = PHONE ? `Tap ↩ to put back ${p.name}` : `Press Q to put back ${p.name}`;
+  }
   hint.textContent = text;
   hint.classList.toggle('hidden', !text);
 }
@@ -1425,7 +1654,10 @@ function renderCheckout() {
       <span class="swatch" style="background:${p.color}"></span>
       <span class="nm">${esc(p.name)}
         <small>${p.on_sale ? `<span class="tag-sale">SALE -${p.discount}%</span> ` : ''}${qty} × ${money(p.final_price)}</small></span>
-      <span></span>
+      <span class="ret-btns">
+        <button type="button" data-ret="${p.id}" title="Give one back" aria-label="Give one ${esc(p.name)} back">−1</button>
+        ${qty > 1 ? `<button type="button" data-ret="${p.id}" data-all="1" title="Give all back" aria-label="Give all ${esc(p.name)} back">✕</button>` : ''}
+      </span>
       <b>${money(p.final_price * qty)}</b>
     </div>`).join('');
   const m = pointsMath();
@@ -1439,6 +1671,22 @@ function renderCheckout() {
   $('#whishAmt').textContent = money(m.total);
   $('#whishNum').textContent = WHISH_NUMBER;
 }
+
+// Changed your mind at the cashier (took 2 by mistake, not enough money...): give items back
+$('#cartList').addEventListener('click', e => {
+  const b = e.target.closest('[data-ret]');
+  const line = b && cart.get(+b.dataset.ret);
+  if (!line) return;
+  const n = b.dataset.all ? line.qty : 1;
+  for (let i = 0; i < n; i++) removeFromCart(line.p);        // goes back to its place on the shelf
+  beep(660, 0.07, 'triangle', 0.06);
+  say(`No problem! I took ${n === 1 ? 'one' : n} ${line.p.name} back.`);
+  if (!cart.size) { closeModals(); toast('Everything went back to the shelves – your cart is empty'); return; }
+  toast(`Gave back ${n} × ${line.p.name}`);
+  const { count } = cartTotals();
+  drawRegister('TOTAL', `${count} item${count > 1 ? 's' : ''}`, pointsMath().total);
+  renderCheckout();
+});
 
 function renderCard() {
   const show = $('#cardShow');
@@ -1780,6 +2028,12 @@ async function loadProducts() {
   if (!res.ok) throw new Error(data.error || 'Server error');
   CURRENCY = data.currency; WHISH_NUMBER = data.whish;
   products = data.products;
+  for (const p of products) { p.product = p.name; if (p.brand) p.name = `${p.brand} ${p.name}`; }   // "Tannourine Mineral Water 1.5L"
+  // labels are drawn with the page fonts and the admin's photos: wait for them (max 2.5 s)
+  await Promise.race([
+    Promise.all([document.fonts.load('800 20px Rubik'), document.fonts.load('700 20px "Nunito Sans"'), loadPhotos(products)]),
+    new Promise(r => setTimeout(r, 2500)),
+  ]).catch(() => {});
   LAYOUT = data.layout || [];
   SECTION_COLORS = data.colors || {};
   setAdminMode(!!data.is_admin);
@@ -1822,6 +2076,7 @@ if (PHONE) {
     <div id="joy"><div id="joyKnob"></div></div>
     <button id="tPause" class="t-btn small">⏸</button>
     <div class="t-right">
+      <button id="tBack" class="t-btn" aria-label="Put back">↩<small>Back</small></button>
       <button id="tInspect" class="t-btn">🔍</button>
       <button id="tTake" class="t-btn big">🛒<small>Add</small></button>
       <button id="tUse" class="t-btn">E</button>
@@ -1893,6 +2148,7 @@ if (PHONE) {
     else toast('Point the circle at a product first');
   });
   tap('#tUse', () => { if (state === 'play') interact(); });
+  tap('#tBack', () => { if (state === 'inspect') endInspect(false); else if (state === 'play') putBack(); });
   tap('#tJump', () => { if (state === 'play') jump(); });
   tap('#tPause', () => {
     if (state === 'inspect') endInspect(false);
@@ -1910,6 +2166,7 @@ if (PHONE) {
       $u('#tTake').innerHTML = insp ? '✅<small>Add</small>' : '🛒<small>Add</small>';
       $u('#tInspect').textContent = insp ? '↩' : '🔍';
     }
+    $u('#tBack').classList.toggle('ready', state === 'play' && !!returnable());
     $u('#tUse').classList.toggle('ready', near(CASHIER_POINT, 2.4) || near(ADMIN_POINT, 2.2));
   };
 }

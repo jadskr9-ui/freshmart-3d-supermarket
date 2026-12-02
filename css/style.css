@@ -289,3 +289,9 @@ html.phone .modal { max-height: 96vh; padding: 18px; }
 html.phone .scanner-modal .facebox { width: 150px; height: 150px; }
 html.phone .pin-pad button { height: 46px; }
 html.phone .pc-only { display: none; }
+
+/* give items back at the cashier */
+.ret-btns { display: flex; gap: 6px; }
+.ret-btns button { min-width: 40px; height: 34px; border-radius: 8px; border: 1px solid #fecaca; background: #fff5f5; color: #b91c1c;
+                   font: 700 .85rem "Rubik", "Segoe UI", sans-serif; cursor: pointer; transition: background .15s; }
+.ret-btns button:hover { background: #fee2e2; }

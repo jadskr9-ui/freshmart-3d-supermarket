@@ -36,28 +36,50 @@
     return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  // ---------- the brands sold in the store ----------
+  const CATALOG = [
+    ['Fresh Milk 1L', 'Dairy', 'bottle', 2, [['Candia', 1.50, 30, '#ffffff'], ['Taanayel', 1.45, 25, '#f0fdf4'], ['Almarai', 1.60, 20, '#ffffff']], null],
+    ['Laban 500g', 'Dairy', 'box', 5, [['Taanayel', 1.20, 25, '#f0fdf4'], ['Dairy Khoury', 1.25, 20, '#ffffff']], null],
+    ['Cheddar Cheese', 'Dairy', 'box', 40, [['Kraft', 4.75, 20, '#1d4ed8'], ['President', 4.95, 18, '#1e3a8a']], null],
+    ['Greek Yogurt', 'Dairy', 'can', 1, [['Taanayel', 2.10, 25, '#f0fdf4'], ['Almarai', 2.25, 20, '#ffffff']], null],
+    ['Butter 200g', 'Dairy', 'box', 60, [['President', 3.25, 18, '#1e3a8a'], ['Lurpak', 3.90, 15, '#e5e7eb']], null],
+    ['Orange Juice 1L', 'Drinks', 'bottle', 6, [['Maccaw', 2.50, 30, '#f97316'], ['Tropicana', 2.90, 25, '#fb923c'], ['Almarai', 2.40, 25, '#fdba74']], 'Orange Juice'],
+    ['Cola 330ml', 'Drinks', 'can', 200, [['Pepsi', 0.90, 60, '#1e40af'], ['Coca-Cola', 0.95, 60, '#dc2626']], 'Cola Can'],
+    ['Mineral Water 1.5L', 'Drinks', 'bottle', 365, [['Tannourine', 0.60, 60, '#e0f2fe'], ['Sannine', 0.55, 60, '#dcfce7'], ['Aquafina', 0.65, 50, '#dbeafe']], null],
+    ['Iced Tea 500ml', 'Drinks', 'bottle', 90, [['Lipton', 1.40, 35, '#facc15'], ['Nestea', 1.35, 30, '#fde68a']], 'Iced Tea'],
+    ['Energy Drink 250ml', 'Drinks', 'can', 150, [['Red Bull', 2.20, 35, '#cbd5e1'], ['Monster', 2.40, 30, '#111827'], ['XXL', 1.50, 30, '#0f172a']], 'Energy Drink'],
+    ['Potato Chips', 'Snacks', 'bag', 80, [['Lay\'s', 1.75, 40, '#facc15'], ['Master', 1.25, 40, '#ea580c']], null],
+    ['Chocolate Bar', 'Snacks', 'box', 120, [['Cadbury', 1.25, 40, '#4c1d95'], ['Milka', 1.35, 35, '#a78bfa'], ['Galaxy', 1.20, 35, '#4a2511']], null],
+    ['Cookies', 'Snacks', 'box', 4, [['Oreo', 2.30, 30, '#1d4ed8'], ['Gandour', 1.90, 30, '#dc2626']], null],
+    ['Popcorn', 'Snacks', 'bag', 100, [['Pop Secret', 1.90, 25, '#1e40af'], ['Act II', 1.80, 25, '#dc2626']], null],
+    ['Pretzels', 'Snacks', 'bag', 70, [['Snyder\'s', 1.60, 25, '#1e3a8a'], ['Master', 1.30, 25, '#ea580c']], null],
+    ['Pasta 500g', 'Pantry', 'box', 300, [['Barilla', 1.30, 40, '#1e40af'], ['Panzani', 1.20, 35, '#facc15']], null],
+    ['Rice 1kg', 'Pantry', 'bag', 400, [['Ben\'s Original', 2.80, 30, '#ea580c'], ['Sunwhite', 2.50, 30, '#ffffff']], null],
+    ['Olive Oil 750ml', 'Pantry', 'bottle', 500, [['Al Wadi Al Akhdar', 8.50, 20, '#14532d'], ['Zejd', 9.90, 15, '#fefce8'], ['Bertolli', 9.20, 15, '#166534']], 'Olive Oil'],
+    ['Tomato Paste', 'Pantry', 'can', 7, [['Cortas', 1.10, 35, '#b91c1c'], ['Al Wadi Al Akhdar', 1.05, 30, '#14532d']], 'Tomato Sauce'],
+    ['Tuna Can', 'Pantry', 'can', 600, [['Al Alali', 2.40, 40, '#b91c1c'], ['Rio Mare', 2.90, 35, '#1e40af']], null],
+    ['Sliced Bread', 'Bakery', 'bag', 3, [['Wooden Bakery', 1.80, 25, '#7c2d12'], ['Moulin d\'Or', 1.60, 20, '#1e3a8a']], null],
+    ['Croissants x4', 'Bakery', 'box', 2, [['Wooden Bakery', 3.20, 15, '#7c2d12'], ['7 Days', 2.50, 20, '#ef4444']], null],
+    ['Kaak', 'Bakery', 'bag', 12, [['Abou Arab', 1.00, 20, '#c2410c'], ['Wooden Bakery', 1.25, 15, '#7c2d12']], null],
+    ['Dish Soap', 'Household', 'bottle', null, [['Fairy', 2.90, 30, '#16a34a'], ['Pril', 2.60, 25, '#84cc16']], null],
+    ['Paper Towels', 'Household', 'bag', null, [['Fine', 3.60, 25, '#0ea5e9'], ['Bounty', 4.20, 20, '#ffffff']], null],
+    ['Laundry Powder', 'Household', 'box', null, [['Ariel', 7.90, 15, '#15803d'], ['Persil', 7.50, 15, '#dc2626'], ['Tide', 6.90, 15, '#f97316']], null],
+    ['Shampoo', 'Household', 'bottle', null, [['Head & Shoulders', 4.20, 20, '#1d4ed8'], ['Pantene', 4.50, 20, '#fef3c7'], ['Garnier', 3.90, 20, '#16a34a']], null],
+    ['Toothpaste', 'Household', 'box', null, [['Colgate', 2.10, 30, '#dc2626'], ['Signal', 1.90, 30, '#ffffff'], ['Sensodyne', 3.40, 20, '#1e40af']], null],
+  ];
+  // [name, category, shape, days, brands, old name] -> one product row per brand
+  const brandDays = (d, i) => d === null || i === 0 ? d : d <= 14 ? d + 12 : d + 30;
+  const catalogRows = () => CATALOG.flatMap(([name, category, shape, days, brands]) => brands.map(([brand, price, stock, color], i) => {
+    const d = brandDays(days, i);
+    return { name, brand, category, price, stock, expiry_date: d === null ? null : dayPlus(d), color, shape, image: null };
+  }));
+
   // ---------- the "database" ----------
   function seed() {
-    const P = [
-      ['Fresh Milk 1L', 'Dairy', 1.50, 40, 2, '#f8fafc', 'bottle'], ['Laban 500g', 'Dairy', 1.20, 30, 5, '#e0f2fe', 'box'],
-      ['Cheddar Cheese', 'Dairy', 4.75, 25, 40, '#facc15', 'box'], ['Greek Yogurt', 'Dairy', 2.10, 35, 1, '#dbeafe', 'can'],
-      ['Butter 200g', 'Dairy', 3.25, 20, 60, '#fde68a', 'box'], ['Orange Juice', 'Drinks', 2.50, 50, 6, '#fb923c', 'bottle'],
-      ['Cola Can', 'Drinks', 0.90, 80, 200, '#dc2626', 'can'], ['Mineral Water 1.5L', 'Drinks', 0.60, 100, 365, '#38bdf8', 'bottle'],
-      ['Iced Tea', 'Drinks', 1.40, 45, 90, '#a16207', 'bottle'], ['Energy Drink', 'Drinks', 2.20, 40, 150, '#22c55e', 'can'],
-      ['Potato Chips', 'Snacks', 1.75, 60, 80, '#eab308', 'bag'], ['Chocolate Bar', 'Snacks', 1.25, 70, 120, '#78350f', 'box'],
-      ['Cookies', 'Snacks', 2.30, 40, 4, '#d97706', 'box'], ['Popcorn', 'Snacks', 1.90, 35, 100, '#fef3c7', 'bag'],
-      ['Pretzels', 'Snacks', 1.60, 30, 70, '#b45309', 'bag'], ['Pasta 500g', 'Pantry', 1.30, 55, 300, '#fbbf24', 'box'],
-      ['Rice 1kg', 'Pantry', 2.80, 45, 400, '#f5f5f4', 'bag'], ['Olive Oil', 'Pantry', 8.50, 25, 500, '#65a30d', 'bottle'],
-      ['Tomato Sauce', 'Pantry', 1.10, 50, 7, '#b91c1c', 'can'], ['Tuna Can', 'Pantry', 2.40, 60, 600, '#0ea5e9', 'can'],
-      ['Sliced Bread', 'Bakery', 1.80, 30, 3, '#d6a35c', 'bag'], ['Croissants x4', 'Bakery', 3.20, 20, 2, '#f59e0b', 'box'],
-      ['Kaak', 'Bakery', 1.00, 25, 12, '#c2410c', 'bag'], ['Dish Soap', 'Household', 2.90, 40, null, '#4ade80', 'bottle'],
-      ['Paper Towels', 'Household', 3.60, 30, null, '#f1f5f9', 'bag'], ['Laundry Powder', 'Household', 7.90, 20, null, '#2563eb', 'box'],
-      ['Shampoo', 'Household', 4.20, 25, null, '#c084fc', 'bottle'], ['Toothpaste', 'Household', 2.10, 45, null, '#f43f5e', 'box'],
-    ];
     const t = now();
     const db = {
       seq: {},
-      products: P.map((p, i) => ({ id: i + 1, name: p[0], category: p[1], price: p[2], stock: p[3], expiry_date: p[4] === null ? null : dayPlus(p[4]), color: p[5], shape: p[6], created_at: t })),
+      products: catalogRows().map((p, i) => ({ id: i + 1, ...p, created_at: t })),
       sections: [
         ['Dairy', '#0284c7', 'L'], ['Drinks', '#ea580c', 'A1E,A1W'], ['Snacks', '#ca8a04', 'A2E,A2W'],
         ['Pantry', '#65a30d', 'A3E,A3W'], ['Bakery', '#b45309', 'A4W'], ['Household', '#7c3aed', 'A4E,R'],
@@ -91,6 +113,22 @@
   let db;
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
   if (!db) db = seed();
+  else if (db.products.length && !db.products.some(p => 'brand' in p)) {
+    // older demo data: give every product its first brand and add the other brands
+    const t = now();
+    for (const [name, category, shape, days, brands, old] of CATALOG) {
+      const mine = db.products.find(p => (p.name === name || p.name === old) && !('brand' in p));
+      brands.forEach(([brand, price, stock, color], i) => {
+        if (i === 0 && mine) { Object.assign(mine, { name, brand, image: null }); return; }
+        const d = brandDays(days, i);
+        const row = { id: ++db.seq.products, name, brand, category, price, stock, expiry_date: d === null ? null : dayPlus(d), color, shape, image: null, created_at: t };
+        db.products.push(row);
+        db.stock_movements?.push({ id: ++db.seq.stock_movements, product_id: row.id, change_qty: stock, stock_after: stock, reason: 'new', note: 'New brand', order_id: null, admin_id: null, created_at: t });
+      });
+    }
+    db.products.forEach(p => { if (!('brand' in p)) { p.brand = ''; p.image = null; } });
+    localStorage.setItem(KEY, JSON.stringify(db));
+  }
   const save = () => localStorage.setItem(KEY, JSON.stringify(db));
   const insert = (table, row) => { row.id = ++db.seq[table]; db[table].push(row); return row; };
   const byId = (table, id) => db[table].find(r => r.id === +id);
@@ -231,7 +269,7 @@
         whish_phone: b.payment === 'whish' ? b.whish_phone : null, whish_ref: b.payment === 'whish' ? b.whish_ref : null,
         subtotal, points_used: used, points_discount: disc, points_earned: earned, total, status: 'pending', created_at: now() });
       for (const [p, qty] of lines) {
-        insert('order_items', { order_id: o.id, product_id: p.id, name: p.name, qty, unit_price: p.final_price, on_sale: p.on_sale ? 1 : 0 });
+        insert('order_items', { order_id: o.id, product_id: p.id, name: `${p.brand || ''} ${p.name}`.trim(), qty, unit_price: p.final_price, on_sale: p.on_sale ? 1 : 0 });
         byId('products', p.id).stock -= qty;
         logStock(p.id, -qty, 'sale', `Sold to ${name}`, o.id);
       }
@@ -381,7 +419,11 @@
           if (!name || !cat || price <= 0) fail('Name, category and a price above 0 are required.');
           if (stock < 0) fail('Stock cannot be negative.');
           const row = { name, category: cat, price, stock, expiry_date: b.expiry_date || null,
-                        color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#3b82f6', shape: ['box', 'bottle', 'can', 'bag'].includes(b.shape) ? b.shape : 'box' };
+                        color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : '#3b82f6', shape: ['box', 'bottle', 'can', 'bag'].includes(b.shape) ? b.shape : 'box',
+                        brand: String(b.brand || '').trim().slice(0, 50), image: null };
+          const img = String(b.image || '').trim();
+          if (img && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 400000)) fail('The photo must be a JPG/PNG image (it is made smaller automatically).');
+          row.image = img || null;
           ensureSection(cat);
           if (b.id) {
             const p = byId('products', b.id), diff = stock - p.stock;

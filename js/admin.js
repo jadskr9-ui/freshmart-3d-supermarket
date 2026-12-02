@@ -165,7 +165,7 @@ function productRows(list, actions = true) {
   if (!list.length) return '<tr><td style="padding:24px;color:#64748b">Nothing here.</td></tr>';
   return `<tr><th>Product</th><th>Category</th><th>Price</th><th>Final</th><th>Stock</th><th>Expiry</th><th>Status</th>${actions ? '<th></th>' : ''}</tr>` +
     list.map(p => `<tr>
-      <td><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <small style="color:#94a3b8">${p.shape}</small></td>
+      <td>${thumb(p)}${esc(fullName(p))} <small style="color:#94a3b8">${p.shape}</small></td>
       <td>${esc(p.category)}</td><td>${money(p.price)}</td>
       <td>${p.on_sale ? `<b style="color:#dc2626">${money(p.final_price)}</b>` : money(p.final_price)}</td>
       <td>${p.stock}</td><td>${expText(p)}</td><td>${statusPill(p)}</td>
@@ -181,9 +181,14 @@ async function loadProducts() {
   $('#catList').innerHTML = [...new Set(products.map(p => p.category))].map(c => `<option value="${esc(c)}">`).join('');
 }
 
+/** "Tannourine Mineral Water 1.5L" */
+const fullName = p => `${p.brand ? p.brand + ' ' : ''}${p.name}`;
+/** small photo (or colour dot) in front of a product name */
+const thumb = p => p.image ? `<img class="p-thumb" src="${p.image}" alt="">` : `<span class="dot" style="background:${p.color}"></span>`;
+
 function renderProducts() {
   const q = $('#search').value.toLowerCase();
-  $('#productTable').innerHTML = productRows(products.filter(p => (p.name + ' ' + p.category).toLowerCase().includes(q)));
+  $('#productTable').innerHTML = productRows(products.filter(p => (fullName(p) + ' ' + p.category).toLowerCase().includes(q)));
 }
 $('#search').addEventListener('input', renderProducts);
 
@@ -195,7 +200,7 @@ document.addEventListener('click', async e => {
   if (edit) openProductForm(products.find(p => p.id === +edit.dataset.edit));
   if (del) {
     const p = products.find(x => x.id === +del.dataset.del);
-    if (!confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete "${fullName(p)}"? This cannot be undone.`)) return;
     await api('delete_product', { id: p.id });
     toast('Product deleted'); loaders[document.querySelector('[data-tab].active').dataset.tab]();
   }
@@ -207,7 +212,8 @@ function openProductForm(p = null) {
   $('#pmError').textContent = '';
   $('#pmTitle').textContent = p ? 'Edit product' : 'Add product';
   form.elements.id.value = p?.id || '';
-  if (p) for (const k of ['name', 'category', 'price', 'stock', 'expiry_date', 'color', 'shape']) form.elements[k].value = p[k] ?? '';
+  if (p) for (const k of ['name', 'brand', 'category', 'price', 'stock', 'expiry_date', 'color', 'shape']) form.elements[k].value = p[k] ?? '';
+  setPhoto(p?.image || '');
   salePreview();
   $('#productModal').classList.remove('hidden');
 }
@@ -227,6 +233,33 @@ function salePreview() {
 }
 form.elements.expiry_date.addEventListener('input', salePreview);
 
+// ---------- product photo: made small (max 512 px JPEG) in the browser, then saved with the product ----------
+function setPhoto(dataUrl) {
+  form.elements.image.value = dataUrl;
+  $('#photoPreview').innerHTML = dataUrl ? `<img src="${dataUrl}" alt="Product photo">` : '<span>No photo<br><small>a label is drawn</small></span>';
+  $('#photoRemove').classList.toggle('hidden', !dataUrl);
+}
+$('#photoFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { $('#pmError').textContent = 'Please choose an image (JPG or PNG).'; return; }
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 512 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src);
+    setPhoto(c.toDataURL('image/jpeg', 0.82));
+  };
+  img.onerror = () => { $('#pmError').textContent = 'This image could not be opened.'; };
+  img.src = URL.createObjectURL(file);
+});
+$('#photoRemove').addEventListener('click', () => setPhoto(''));
+
 form.addEventListener('submit', async e => {
   e.preventDefault();
   try {
@@ -241,7 +274,7 @@ form.addEventListener('submit', async e => {
 async function loadStock() {
   products = await api('products');
   const row = p => `<tr>
-    <td><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</td><td>${esc(p.category)}</td>
+    <td>${thumb(p)}${esc(fullName(p))}</td><td>${esc(p.category)}</td>
     <td><div class="stock-cell"><b style="color:${p.stock < 10 ? '#dc2626' : 'inherit'}">${p.stock}</b>
       <div class="bar"><div style="width:${Math.min(100, p.stock)}%;background:${p.stock < 10 ? '#dc2626' : p.stock < 25 ? '#eab308' : '#16a34a'}"></div></div></div></td>
     <td><button class="btn small-add" data-stock="${p.id}">🚚 Add stock</button>
@@ -255,7 +288,7 @@ async function loadStock() {
 
 async function loadMoves(p = null) {
   const rows = await api('stock_history' + (p ? '&id=' + p.id : ''));
-  $('#moveTitle').textContent = p ? `Stock history – ${p.name}` : 'Stock history (last 100 moves)';
+  $('#moveTitle').textContent = p ? `Stock history – ${fullName(p)}` : 'Stock history (last 100 moves)';
   const icon = { new: '🆕 New', restock: '🚚 Restock', sale: '🛒 Sale', adjust: '✏️ Fix' };
   $('#moveTable').innerHTML = rows.length ? '<tr><th>Date</th><th>Product</th><th>Type</th><th>Change</th><th>Stock after</th><th>Note</th><th>By</th></tr>' +
     rows.map(r => `<tr><td>${r.created_at}</td><td>${esc(r.name)}</td><td>${icon[r.reason]}</td>
@@ -270,7 +303,7 @@ const stockForm = $('#stockForm');
 function openStockForm(p) {
   stockForm.reset();
   stockForm.elements.id.value = p.id;
-  $('#stockWho').textContent = `${p.name} – ${p.stock} in stock now`;
+  $('#stockWho').textContent = `${fullName(p)} – ${p.stock} in stock now`;
   $('#stockError').textContent = '';
   $('#stockModal').classList.remove('hidden');
 }
@@ -436,7 +469,7 @@ function drawSlotPanel() {
       <div class="slot-products">${items.map(p => `
         <div class="sp-row">
           <span class="dot" style="background:${p.color}"></span>
-          <span class="sp-name">${esc(p.name)}<small>${money(p.final_price)} · ${p.stock} in stock</small></span>
+          <span class="sp-name">${esc(fullName(p))}<small>${money(p.final_price)} · ${p.stock} in stock</small></span>
           <select data-move="${p.id}" title="Move to another section">
             ${layout.sections.map(x => `<option value="${x.id}" ${x.id == sec.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}
           </select>

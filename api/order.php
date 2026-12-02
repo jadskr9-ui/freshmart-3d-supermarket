@@ -77,7 +77,7 @@ try {
     $addItem = $pdo->prepare('INSERT INTO order_items (order_id, product_id, name, qty, unit_price, on_sale) VALUES (?,?,?,?,?,?)');
     $dec     = $pdo->prepare('UPDATE products SET stock = stock - ? WHERE id = ?');
     foreach ($lines as [$p, $qty]) {
-        $addItem->execute([$orderId, $p['id'], $p['name'], $qty, $p['final_price'], $p['on_sale'] ? 1 : 0]);
+        $addItem->execute([$orderId, $p['id'], trim(($p['brand'] ?? '') . ' ' . $p['name']), $qty, $p['final_price'], $p['on_sale'] ? 1 : 0]);
         $dec->execute([$qty, $p['id']]);
         log_stock($pdo, $p['id'], -$qty, 'sale', "Sold to $name", $orderId);
     }
