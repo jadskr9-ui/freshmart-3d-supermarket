@@ -248,6 +248,7 @@ const saleFaces = [];
  */
 let LAYOUT = [], SECTION_COLORS = {}, a5Built = false;   // from api/products.php
 
+const occluders = [];   // shelf walls: you can't see/take products behind them
 function buildShelf({ axis, pos, from, to, sides, list = faces, frame = shelfDark, keys = [] }) {
   const len = to - from, mid = (from + to) / 2, depth = sides.length * 0.6;
   const piece = (h, y, across = depth, along = len, off = 0) =>
@@ -255,11 +256,11 @@ function buildShelf({ axis, pos, from, to, sides, list = faces, frame = shelfDar
                  : addBox(along, h, across, shelfMat, mid, y, pos + off);
   const base = piece(0.14, 0.07); base.material = frame;
   for (const y of [0.62, 1.12, 1.62, 2.12]) piece(0.04, y);
-  if (sides.length === 2) piece(2.25, 1.125, 0.05);
+  if (sides.length === 2) occluders.push(piece(2.25, 1.125, 0.05));   // middle wall between the two sides
   // end panels
   for (const e of [from, to]) {
-    if (axis === 'z') addBox(depth + 0.04, 2.3, 0.06, frame, pos, 1.15, e);
-    else addBox(0.06, 2.3, depth + 0.04, frame, e, 1.15, pos);
+    occluders.push(axis === 'z' ? addBox(depth + 0.04, 2.3, 0.06, frame, pos, 1.15, e)
+                                : addBox(0.06, 2.3, depth + 0.04, frame, e, 1.15, pos));
   }
   if (axis === 'z') addCollider(pos - depth / 2 - 0.02, pos + depth / 2 + 0.02, from - 0.05, to + 0.05);
   else addCollider(from - 0.05, to + 0.05, pos - depth / 2 - 0.02, pos + depth / 2 + 0.02);
@@ -723,7 +724,7 @@ function fillFace(f, list) {
         mesh.setMatrixAt(k, m4);
       }
     }
-    mesh.userData = { product: p, hidden: [], home: facePoint(f, centre, 1.0, 0.7) };   // where you stand to put it back
+    mesh.userData = { product: p, hidden: [], home: facePoint(f, centre, 1.0, 0.7), face: f };   // where you stand to put it back
     productGroup.add(mesh);
     pickables.push(mesh);
     productMeshes.set(p.id, mesh);
@@ -870,8 +871,9 @@ function returnable() {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   let best = null, bd = 1.9;
   for (const { p } of cart.values()) {
-    const h = productMeshes.get(p.id)?.userData.home;
+    const { home: h, face: f } = productMeshes.get(p.id)?.userData || {};
     if (!h) continue;
+    if (((f.axis === 'z' ? camera.position.x : camera.position.z) - f.c) * f.n < -0.05) continue;   // other side of the shelf
     const dx = h.x - camera.position.x, dz = h.z - camera.position.z, d = Math.hypot(dx, dz);
     if (d < bd && (d < 0.6 || (dx * fx + dz * fz) / d > 0.35)) { bd = d; best = p; }
   }
@@ -1355,11 +1357,13 @@ function updateHover() {
   let hit;
   for (const [x, y] of AIM) {
     ray.setFromCamera(_aim.set(x, y), camera);
-    hit = ray.intersectObjects(pickables, false).find(h => !h.object.userData.hidden.some(k => k.i === h.instanceId));
+    hit = ray.intersectObjects([...pickables, ...occluders], false)
+      .find(h => !h.object.userData.hidden || !h.object.userData.hidden.some(k => k.i === h.instanceId));
+    if (hit && !hit.object.userData.product) hit = null;          // a shelf wall is in front: nothing behind it
     if (hit) break;
   }
   const tip = $('#productTip');
-  if (hit && hit.instanceId !== undefined && !hit.object.userData.hidden.some(h => h.i === hit.instanceId)) {
+  if (hit && hit.instanceId !== undefined) {
     const p = hit.object.userData.product;
     hovered = { p, instanceId: hit.instanceId };
     const left = p.stock - (cart.get(p.id)?.qty || 0);
