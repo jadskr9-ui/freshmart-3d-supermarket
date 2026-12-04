@@ -7,3 +7,5 @@ tmp_*
 .DS_Store
 Thumbs.db
 .claude/
+# ...except the store logo
+!img/logo.png

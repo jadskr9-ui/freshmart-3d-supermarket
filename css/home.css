@@ -104,6 +104,10 @@ main { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 24
            animation: float 5s ease-in-out infinite; overflow: hidden; }
 .logo-3d img { width: 84%; height: 84%; object-fit: contain; transform: translateZ(40px); filter: drop-shadow(0 12px 14px rgba(15, 40, 80, .22)); }
 .logo-shadow { position: absolute; bottom: -18px; width: 56%; height: 18px; border-radius: 50%; background: rgba(15, 40, 80, .18); filter: blur(8px); animation: shadow 5s ease-in-out infinite; }
+/* the logo picture has an off-white background: "multiply" makes it melt into the light circle */
+.logo-3d img, .brand-logo, .modal-logo { mix-blend-mode: multiply; }
+:root[data-theme="dark"] .logo-3d { background: radial-gradient(circle at 35% 30%, #ffffff, #e9edf3 70%); border-color: #3a4a66; }
+:root[data-theme="dark"] .brand-logo, :root[data-theme="dark"] .modal-logo { mix-blend-mode: normal; border-radius: 8px; }
 @keyframes float { 50% { translate: 0 -10px; } }
 @keyframes shadow { 50% { transform: scale(.85); opacity: .7; } }
 
