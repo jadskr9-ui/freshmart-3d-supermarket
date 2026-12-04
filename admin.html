@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Panel – FreshMart 3D</title>
+  <title>Admin Panel – J&amp;A Supermarket</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap">
@@ -17,12 +17,12 @@
       <div style="font-size:64px">🔒</div>
       <h1>Staff only</h1>
       <p>The admin panel opens only through the staff door inside the store, with Face ID (or the staff PIN).</p>
-      <a class="btn big" href="index.html">Go to the store</a>
+      <a class="btn big" href="store.html">Go to the store</a>
     </div>
   </div>
   <div id="panel" class="hidden">
   <aside class="side">
-    <div class="brand">🛒 FreshMart 3D<small>Admin panel</small></div>
+    <div class="brand">🛒 J&amp;A Supermarket<small>Admin panel</small></div>
     <nav>
       <button data-tab="dashboard" class="active"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
       <button data-tab="store"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg><span>Edit store</span></button>
@@ -31,11 +31,12 @@
       <button data-tab="sale"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/></svg><span>Sale corner</span></button>
       <button data-tab="orders"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v20l2.5-1.5L10 22l2-1.5 2 1.5 2.5-1.5L19 22V2l-2.5 1.5L14 2l-2 1.5L10 2 7.5 3.5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg><span>Orders</span></button>
       <button data-tab="customers"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3"/></svg><span>Customers &amp; cards</span></button>
+      <button data-tab="messages"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Reviews &amp; reports</span><b class="nav-count hidden" id="newReports"></b></button>
       <button data-tab="security"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg><span>Face ID &amp; security</span></button>
     </nav>
     <div class="side-foot">
       <span>Signed in as <b id="adminName">admin</b></span>
-      <a href="index.html" class="btn ghost-dark">↩ Back to store</a>
+      <a href="store.html" class="btn ghost-dark">↩ Back to store</a>
       <button id="logoutBtn" class="btn danger">Log out</button>
     </div>
   </aside>
@@ -147,6 +148,21 @@
         <div class="table-wrap"><table id="tierTable"></table></div>
         <h3 style="margin:16px 0 6px">Recent upgrades</h3>
         <div id="upgradeList"></div>
+      </div>
+    </section>
+
+    <!-- Reviews + problem reports from customers -->
+    <section id="tab-messages" class="tab hidden">
+      <h1>Reviews &amp; reports</h1>
+      <div class="panel">
+        <h2>⚠️ Problem reports</h2>
+        <p class="small">Sent with "Report a problem" on the home page. Mark them done when they are handled.</p>
+        <div id="reportList"></div>
+      </div>
+      <div class="panel">
+        <h2>⭐ Customer reviews</h2>
+        <p class="small">Customers can write one review per order, only after buying. You can delete a review that is not acceptable.</p>
+        <div id="reviewList"></div>
       </div>
     </section>
 

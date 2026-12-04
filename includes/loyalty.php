@@ -44,7 +44,7 @@ function find_card(PDO $pdo, string $q): ?array {
 
 function new_card_number(PDO $pdo): string {
     do {
-        $num = sprintf('FM-%04d-%04d', random_int(1000, 9999), random_int(0, 9999));
+        $num = sprintf('JA-%04d-%04d', random_int(1000, 9999), random_int(0, 9999));
         $st = $pdo->prepare('SELECT COUNT(*) FROM customers WHERE card_number = ?');
         $st->execute([$num]);
     } while ($st->fetchColumn() > 0);

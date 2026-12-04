@@ -1,5 +1,5 @@
 // =====================================================================
-//  FreshMart 3D – the walk-in supermarket (Three.js)
+//  J&A Supermarket – the walk-in 3D supermarket (Three.js)
 // =====================================================================
 import * as THREE from 'three';
 import {
@@ -202,7 +202,7 @@ const trimMat = mat(0x16a34a);
   addBox(4, H - 3, 0.3, wallMat, 0, 3 + (H - 3) / 2, D / 2);
   addCollider(-21, 21, 15.85, 17);   // also closes the doorway once inside
 
-  const big = makeSign('FreshMart 3D', { w: 9, h: 1.3, sub: 'SUPERMARKET · OPEN 24/7' });
+  const big = makeSign('J&A Supermarket', { w: 9, h: 1.3, bg: '#1d6fd8', sub: 'OPEN 24/7 · NOW IN 3D' });
   big.position.set(0, 4.1, D / 2 + 0.17); scene.add(big);
   const welcome = makeSign('Welcome!', { w: 3, h: 0.6, bg: '#facc15', fg: '#14532d' });
   welcome.position.set(0, 3.6, D / 2 - 0.17); welcome.rotation.y = Math.PI; scene.add(welcome);
@@ -306,7 +306,7 @@ const BAG_POS = new THREE.Vector3(-12.55, 1.0, 10);
 // register screen that shows the last scanned item and the total
 const [regCanvas, regCtx] = canvas(512, 320);
 const regTex = toTexture(regCanvas);
-function drawRegister(line1 = 'WELCOME', line2 = 'FreshMart 3D', total = null) {
+function drawRegister(line1 = 'WELCOME', line2 = 'J&A Supermarket', total = null) {
   const g = regCtx;
   g.fillStyle = '#052e16'; g.fillRect(0, 0, 512, 320);
   g.fillStyle = '#4ade80'; g.textAlign = 'left'; g.textBaseline = 'top';
@@ -956,8 +956,8 @@ function rod(a, b, r, material, parent) {
   for (const [x, z] of [[-0.22, ZB + 0.02], [0.22, ZB + 0.02], [-0.22, ZF + 0.08], [0.22, ZF + 0.08]]) {
     const w = new THREE.Mesh(wheelGeo, mat(0x111827)); w.rotation.z = Math.PI / 2; w.position.set(x, 0.05, z); cartModel.add(w);
   }
-  // FreshMart plate on the front
-  const plate = makeSign('FreshMart', { w: 0.3, h: 0.1, bg: '#16a34a' });
+  // J&A plate on the front
+  const plate = makeSign('J&A', { w: 0.3, h: 0.1, bg: '#1d6fd8' });
   plate.position.set(0, Y0 + 0.2, ZF - 0.005); plate.rotation.y = Math.PI; cartModel.add(plate);
 
   // your arms and hands holding the handle
@@ -1097,7 +1097,7 @@ let firstStart = true;
 function showPause() {
   state = 'paused';
   renderMiniCart();
-  $('#pauseTitle').textContent = firstStart ? 'Welcome to FreshMart!' : 'Paused';
+  $('#pauseTitle').textContent = firstStart ? 'Welcome to J&A Supermarket!' : 'Paused';
   $('#pauseText').textContent = PHONE
     ? (firstStart ? 'Tap anywhere to start shopping. Turn your phone sideways for the best view.' : 'Tap anywhere to go back into the store.')
     : (firstStart ? 'Click anywhere to start shopping.' : 'Your mouse is free. Click anywhere to go back into the store.');
@@ -1481,7 +1481,7 @@ function startScanScene() {
   $('#scanLines').innerHTML = ''; $('#scanTotal').textContent = money(0);
   $('#scanCount').textContent = `Cashier: Rana · ${queue.length} item${queue.length > 1 ? 's' : ''}`;
   $('#scanPanel').classList.remove('hidden');
-  drawRegister('Hello!', 'Welcome to FreshMart', 0);
+  drawRegister('Hello!', 'Welcome to J&A', 0);
   paper.visible = false; paper.scale.y = 0.001;
   scan = {
     pending: queue, flying: [], belt: [], current: null, unloadT: 0, total: 0, fast: false,
@@ -1534,7 +1534,7 @@ function updateScanScene(dt) {
   cartRig.rotation.y = THREE.MathUtils.lerp(s.cartFrom.yaw, Math.round((s.cartFrom.yaw - CART_PARK.yaw) / (Math.PI * 2)) * Math.PI * 2 + CART_PARK.yaw, a);
   cartRig.children.forEach(c => { if (c !== cartModel) c.visible = s.camT < 0.6; });   // hands let go of the cart
   if (s.camT < 1) return;
-  if (!s.greeted) { s.greeted = true; say('Hello! Welcome to FreshMart. Please put your items on the belt.'); }
+  if (!s.greeted) { s.greeted = true; say('Hello! Welcome to J&A Supermarket. Please put your items on the belt.'); }
 
   // 2) unload: one product at a time flies from the cart onto the belt
   s.unloadT += step;
@@ -1616,7 +1616,7 @@ function updateScanScene(dt) {
       s.said = true;
       chaChing();
       drawRegister('TOTAL', `${s.scanned} items`, s.total);
-      say(`That's ${money(s.total)} please. Do you have a FreshMart card?`);
+      say(`That's ${money(s.total)} please. I'll scan your J&A card.`);
       paper.visible = true; printerSound();
     }
     paper.scale.y = Math.min(0.28, s.done * 0.3);
@@ -1636,7 +1636,30 @@ function finishScanScene() {
 // ---------------------------------------------------------------------
 //  Checkout: loyalty card + Cash on delivery / Whish Money
 // ---------------------------------------------------------------------
-let card = null;          // the customer's FreshMart card (after scanning it)
+let card = null;          // the customer's J&A card = their account
+let account = null;       // the logged-in customer (from api/account.php)
+
+/** Only logged-in customers (or staff) can enter the store: otherwise back to the home page to log in. */
+async function checkAccount() {
+  const res = await fetch('api/account.php?action=status', { cache: 'no-store' });
+  const d = await res.json();
+  if (!d.logged_in && !d.is_admin) { location.replace('index.html?login=1'); throw new Error('Log in to enter the store.'); }
+  account = d.user;
+  card = account;
+  showAccount();
+}
+function showAccount() {
+  $('#custBar').classList.toggle('hidden', !account);
+  if (!account) return;
+  $('#custName').textContent = account.full_name;
+  $('#custWallet').textContent = money(account.wallet);
+}
+$('#custLogout').addEventListener('click', async e => {
+  e.stopPropagation();
+  await fetch('api/account.php?action=logout', { method: 'POST', body: '{}' });
+  location.href = 'index.html';
+});
+$('#custBar').addEventListener('click', e => e.stopPropagation());
 
 async function loyalty(action, body) {
   const res = await fetch('api/loyalty.php?action=' + action, {
@@ -1651,13 +1674,46 @@ function openCheckout() {
   $('#checkoutForm').classList.remove('hidden');
   $('#receipt').classList.add('hidden');
   $('#payError').textContent = '';
+  card = account;
+  const f = $('#payForm');
+  if (account) {
+    f.elements.name.value = account.full_name;
+    f.elements.phone.value = account.phone;
+    f.elements.address.value = [account.building && 'Bldg ' + account.building, account.street, account.area].filter(Boolean).join(', ') || account.address || '';
+  }
   renderCard();
   renderCheckout();
+  updatePayBox();
   openModal('#checkout');
-  autoTried = '';
-  setTimeout(autoFindCard, 300);
-  setTimeout(() => $('#payForm').elements.name.focus(), 350);
+  setTimeout(() => f.elements.address.focus(), 350);
 }
+
+/** Cash: how much you give -> the change for the wallet.  Wallet: is there enough money? */
+function updatePayBox() {
+  const f = $('#payForm'), pay = f.elements.payment.value, { total } = pointsMath();
+  $('#whishBox').classList.toggle('hidden', pay !== 'whish');
+  $('#cashBox').classList.toggle('hidden', pay !== 'cod');
+  $('#walletBal').textContent = 'Balance ' + money(account?.wallet || 0);
+  const wm = $('#walletMsg');
+  wm.classList.toggle('hidden', pay !== 'wallet');
+  if (pay === 'wallet') {
+    const enough = (account?.wallet || 0) >= total - 0.001;
+    wm.innerHTML = enough ? `👛 ${money(total)} will be paid from your wallet. Left after: <b>${money((account?.wallet || 0) - total)}</b>`
+      : `⚠️ Not enough money in your wallet (${money(account?.wallet || 0)}). Add money on the <a href="index.html?panel=wallet">home page</a>, or choose another way to pay.`;
+    wm.style.color = enough ? '' : '#b91c1c';
+  }
+  const cash = parseFloat(f.elements.cash_given.value);
+  const cm = $('#changeMsg');
+  if (pay === 'cod' && cash > 0) {
+    cm.innerHTML = cash + 0.001 < total ? `⚠️ That is less than the total (${money(total)}).`
+      : `💰 Change: <b>${money(cash - total)}</b> goes to your J&A wallet.`;
+    cm.style.color = cash + 0.001 < total ? '#b91c1c' : '#15803d';
+  } else {
+    cm.textContent = 'The change goes to your J&A wallet – for example, you pay $100 for $99 and $1 is added to your wallet.';
+    cm.style.color = '';
+  }
+}
+$('#payForm').addEventListener('input', e => { if (e.target.name === 'cash_given') updatePayBox(); });
 
 function pointsMath() {
   const { total: subtotal, saved } = cartTotals();
@@ -1720,7 +1776,7 @@ function renderCard() {
   const canUse = card.points >= POINTS.perDollarOff;
   show.innerHTML = `
     <div class="lcard" style="background:linear-gradient(135deg, ${card.tier_color}, #0f172a)">
-      <div class="brand">FreshMart ⭐ Card</div><div class="tier">${esc(card.tier)}</div>
+      <div class="brand">J&amp;A ⭐ Card</div><div class="tier">${esc(card.tier)}</div>
       <div class="num">${esc(card.card_number)}</div>
       <div class="row2"><div>${esc(card.full_name)}<br><small>x${card.multiplier} points</small></div>
         <div style="text-align:right"><div class="pts">${card.points}</div><small>points = ${money(card.points_value)}</small></div></div>
@@ -1729,14 +1785,8 @@ function renderCard() {
       ${canUse ? `<label><input type="checkbox" id="usePoints"> Use my points (${POINTS.perDollarOff} pts = ${money(1)} off)</label>`
                : `<small>Collect ${POINTS.perDollarOff - card.points} more points to get ${money(1)} off.</small>`}
       ${card.next_tier ? `<small>${card.next_tier_in} more points to reach <b>${esc(card.next_tier)}</b>.</small>` : '<small>Top level reached 🏆</small>'}
-      <button type="button" class="link" id="cardRemove">Remove card</button>
     </div>`;
-  $('#usePoints')?.addEventListener('change', renderCheckout);
-  $('#cardRemove').addEventListener('click', () => {
-    card = null; autoTried = autoKey();       // don't attach it again by itself
-    $('#cardAutoMsg').textContent = 'Card removed. You can scan another one below.';
-    renderCard(); renderCheckout();
-  });
+  $('#usePoints')?.addEventListener('change', () => { renderCheckout(); updatePayBox(); });
   // fill delivery details from the card
   const f = $('#payForm');
   if (!f.elements.name.value) f.elements.name.value = card.full_name;
@@ -1795,7 +1845,7 @@ $('#cardCreate').addEventListener('click', () =>
   useCard(loyalty('create', { name: $('#newName').value, phone: $('#newPhone').value, address: $('#payForm').elements.address.value })));
 
 $('#payForm').addEventListener('change', e => {
-  if (e.target.name === 'payment') $('#whishBox').classList.toggle('hidden', e.target.value !== 'whish');
+  if (e.target.name === 'payment') updatePayBox();
 });
 
 $('#payForm').addEventListener('submit', async e => {
@@ -1810,13 +1860,14 @@ $('#payForm').addEventListener('submit', async e => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...fd,
-        card_number: card?.card_number || '',
         use_points: !!$('#usePoints')?.checked,
         items: [...cart.values()].map(({ p, qty }) => ({ id: p.id, qty }))
       })
     });
     const data = await res.json();
+    if (res.status === 401) { location.href = 'index.html?login=1'; return; }
     if (!res.ok) throw new Error(data.error || 'Payment failed');
+    if (account) { account.wallet = data.wallet; account.points = data.card?.points ?? account.points; showAccount(); }
     showReceipt(data, fd);
   } catch (err) {
     $('#payError').textContent = err.message;
@@ -1843,8 +1894,11 @@ function showReceipt(order, fd) {
   chaChing();
   const rows = [...cart.values()].map(({ p, qty }) =>
     `<tr><td>${qty} × ${esc(p.name)}${p.on_sale ? ' <small style="color:#dc2626">(sale)</small>' : ''}</td><td>${money(p.final_price * qty)}</td></tr>`).join('');
-  const how = order.payment === 'cod'
+  const how = order.payment === 'wallet'
+    ? `Paid from your J&amp;A wallet. Wallet balance now: <b>${money(order.wallet)}</b>.`
+    : order.payment === 'cod'
     ? 'Pay <b>' + money(order.total) + '</b> in cash when your order arrives.'
+      + (order.change > 0 ? `<br>💰 Your change <b>${money(order.change)}</b> was added to your J&amp;A wallet (now ${money(order.wallet)}).` : '')
     : 'Your Whish Money transfer (ref <b>' + esc(fd.whish_ref) + '</b>) will be checked by our staff.';
   const c = order.card;
   $('#receipt').innerHTML = `
@@ -1876,8 +1930,7 @@ function showReceipt(order, fd) {
   }
   $('#doneBtn').addEventListener('click', async () => {
     clearCart();
-    card = null;
-    $('#cardAutoMsg').textContent = 'Type your name and phone above – if you have a card, the cashier finds it automatically.';
+    card = account;
     $('#payForm').reset(); $('#whishBox').classList.add('hidden'); $('#cardNew').classList.add('hidden'); $('#cardQuery').value = '';
     await loadProducts();                 // shelves show the new stock
     $('#checkout').classList.add('hidden');
@@ -2081,7 +2134,7 @@ fetch('api/loyalty.php?action=rules').then(r => r.json()).then(r => {
 }).catch(() => {});
 
 // load the shelves, then the doors open by themselves
-loadProducts().then(() => setTimeout(startEntering, 600)).catch(err => {
+checkAccount().then(loadProducts).then(() => setTimeout(startEntering, 600)).catch(err => {
   $('#loadText').textContent = 'The store is closed';
   document.querySelector('.loader').classList.add('hidden');
   $('#loadError').innerHTML = 'Could not load products: ' + esc(err.message)

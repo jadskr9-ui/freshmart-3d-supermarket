@@ -141,3 +141,5 @@ body.admin { height: auto; overflow: visible; }
 .btn.ghost-light { background: transparent; color: #b91c1c; padding: 8px 10px; font-size: .9rem; }
 .btn.ghost-light:hover:not(:disabled) { background: #fef2f2; }
 #photoFile { display: none !important; }
+
+.nav-count { margin-inline-start: auto; background: #f5891f; color: #1f1300; border-radius: 999px; padding: 1px 8px; font-size: .75rem; }

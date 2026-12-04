@@ -1,19 +1,19 @@
 /* =====================================================================
-   FreshMart theme layer (made with the UI UX Pro Max design system)
-   Style: flat grocery · fresh green + food amber · Rubik / Nunito Sans
+   J&A Supermarket theme layer (made with the UI UX Pro Max design system)
+   Style: flat grocery · logo blue + orange · Rubik / Nunito Sans
    Loaded AFTER style.css / admin.css. It only changes how things look:
    remove this file and its <link> to get the old look back.
    ===================================================================== */
 :root {
-  --green: #047857;          /* primary – white text on it passes 4.5:1 */
-  --green-d: #065f46;        /* hover / pressed */
-  --green-soft: #ecfdf5;     /* soft backgrounds */
-  --green-ring: rgba(16, 185, 129, .45);
+  --green: #1d6fd8;          /* primary – white text on it passes 4.5:1 */
+  --green-d: #1557ad;        /* hover / pressed */
+  --green-soft: #e8f1fd;     /* soft backgrounds */
+  --green-ring: rgba(29, 111, 216, .45);
   --amber: #d97706;          /* food accent */
   --red: #dc2626;
   --ink: #0f172a;
   --muted: #475569;          /* stronger grey: readable on white */
-  --line: #d6ebe3;
+  --line: #dbe4ef;
   --card: #ffffff;
   --radius: 14px;
   --font-body: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
@@ -35,8 +35,8 @@ button, .btn, select, label.pay-opt, [data-tab], .icon-btn, .link { cursor: poin
 .btn:hover:not(:disabled) { transform: none; }
 .btn:active:not(:disabled) { transform: scale(.98); }
 .btn.danger:hover:not(:disabled) { background: #b91c1c; }
-.btn.secondary { background: #e7f3ee; color: var(--green-d); }
-.btn.secondary:hover:not(:disabled) { background: #d4ebe2; }
+.btn.secondary { background: #e8f1fd; color: var(--green-d); }
+.btn.secondary:hover:not(:disabled) { background: #d3e3fa; }
 .btn.big { border-radius: 14px; }
 
 /* keyboard focus that is always visible */
@@ -44,7 +44,7 @@ button, .btn, select, label.pay-opt, [data-tab], .icon-btn, .link { cursor: poin
   outline: 3px solid var(--green-ring); outline-offset: 2px;
 }
 input:focus, select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-ring); }
-input, select { border-color: #cfe3db; border-radius: 10px; transition: border-color .18s, box-shadow .18s; min-height: 44px; }
+input, select { border-color: #cfdcec; border-radius: 10px; transition: border-color .18s, box-shadow .18s; min-height: 44px; }
 input[type=color] { min-height: 40px; padding: 3px; }
 input[type=checkbox] { min-height: 0; accent-color: var(--green); }
 label { color: var(--muted); font-weight: 600; }
@@ -52,21 +52,21 @@ label { color: var(--muted); font-weight: 600; }
 .link { color: var(--green); font-weight: 700; }
 
 /* ---------- store: intro, pause, HUD ---------- */
-#intro { background: radial-gradient(ellipse at center, rgba(4,120,87,.45), rgba(6,20,16,.94)); }
-.intro-card h1 span { color: #fbbf24; }
-.loader div { background: #fbbf24; }
-.overlay { background: rgba(6, 20, 16, .58); }
-#cartBadge, #minimapLabel, #adminTag { backdrop-filter: blur(6px); background: rgba(6, 20, 16, .78); border: 1px solid rgba(255,255,255,.12); }
+#intro { background: radial-gradient(ellipse at center, rgba(29,111,216,.45), rgba(6,20,16,.94)); }
+.intro-card h1 span { color: #f5891f; }
+.loader div { background: #f5891f; }
+.overlay { background: rgba(8, 18, 36, .58); }
+#cartBadge, #minimapLabel, #adminTag { backdrop-filter: blur(6px); background: rgba(8, 18, 36, .78); border: 1px solid rgba(255,255,255,.12); }
 #cartBadge.bump { animation: bumpFresh .35s; }
 @keyframes bumpFresh { 40% { transform: scale(1.12); background: var(--green); } }
-#hint { background: #fbbf24; color: #1c1917; }
-#crosshair.active { border-color: #fbbf24; }
-#productTip { background: rgba(6, 20, 16, .9); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; }
-#toast { background: #052e24; border: 1px solid rgba(255,255,255,.12); font-weight: 600; }
+#hint { background: #f5891f; color: #1c1917; }
+#crosshair.active { border-color: #f5891f; }
+#productTip { background: rgba(8, 18, 36, .9); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; }
+#toast { background: #0f2340; border: 1px solid rgba(255,255,255,.12); font-weight: 600; }
 .mini-cart { border: 1px solid rgba(255,255,255,.12); }
 
 /* ---------- modals & cards: flat, clean borders ---------- */
-.modal { border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(2, 44, 34, .28); border-radius: 18px; }
+.modal { border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(10, 30, 60, .28); border-radius: 18px; }
 .modal h2 { font-size: 1.45rem; }
 .close { width: 44px; height: 44px; border-radius: 10px; top: 6px; right: 6px; transition: background .18s; }
 .close:hover { background: var(--green-soft); color: var(--ink); }
@@ -74,20 +74,20 @@ label { color: var(--muted); font-weight: 600; }
 .cart-item { border-color: var(--line); }
 .totals .grand { border-top-color: var(--line); }
 .pay-opt span { border-color: var(--line); transition: border-color .18s, background .18s; }
-.pay-opt span:hover { border-color: #9fd3bf; }
-.pay-opt input:checked + span { border-color: var(--green); background: var(--green-soft); box-shadow: 0 0 0 3px rgba(4,120,87,.12); }
+.pay-opt span:hover { border-color: #a9c6ef; }
+.pay-opt input:checked + span { border-color: var(--green); background: var(--green-soft); box-shadow: 0 0 0 3px rgba(29,111,216,.12); }
 .earn { background: #fef3c7; color: #92400e !important; }
-.inspect-card { border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(2, 44, 34, .3); }
-.pin-pad button { border-color: var(--line); background: #f6fbf9; transition: background .15s, transform .1s; }
+.inspect-card { border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(10, 30, 60, .3); }
+.pin-pad button { border-color: var(--line); background: #f6f9fd; transition: background .15s, transform .1s; }
 .pin-pad button:hover { background: var(--green-soft); }
 .pin-pad .ok { background: var(--green); border-color: var(--green); }
 .pin-pad .ok:hover { background: var(--green-d); }
 
 /* ---------- admin panel ---------- */
-body.admin { background: #f3faf7; color: var(--ink); }
-.side { background: #052e24; }
+body.admin { background: #f3f6fb; color: var(--ink); }
+.side { background: #0f2340; }
 .brand { letter-spacing: -.02em; }
-.side nav button { display: flex; align-items: center; gap: 10px; color: #c7e6da; font-weight: 600; min-height: 44px;
+.side nav button { display: flex; align-items: center; gap: 10px; color: #c9d8ee; font-weight: 600; min-height: 44px;
                    transition: background .18s var(--ease), color .18s var(--ease); }
 .side nav button:hover { background: rgba(255,255,255,.07); color: #fff; }
 .side nav button.active { background: var(--green); color: #fff; }
@@ -98,22 +98,34 @@ main h1 { font-size: 1.85rem; }
 .panel, .stat, .order { box-shadow: none; border: 1px solid var(--line); }
 .stat span { text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 700; color: var(--muted); }
 .stat b { font-weight: 700; }
-th { background: #f0f8f5; color: #3f5a51; }
-th, td { border-bottom-color: #e3f0ea; }
-tbody tr:hover td, table tr:hover td { background: #fafdfb; }
-.icon-btn { min-width: 40px; min-height: 40px; border-radius: 10px; background: #eef6f2; transition: background .15s; }
-.icon-btn:hover { background: #dcefe6; }
-.pill.ok { background: #d1fae5; color: #065f46; }
+th { background: #eef3fa; color: #3d4f6a; }
+th, td { border-bottom-color: #e3eaf3; }
+tbody tr:hover td, table tr:hover td { background: #fafcfe; }
+.icon-btn { min-width: 40px; min-height: 40px; border-radius: 10px; background: #eef3fa; transition: background .15s; }
+.icon-btn:hover { background: #dce7f6; }
+.pill.ok { background: #d1fae5; color: #1557ad; }
 .rules div { background: #fff7ed; border-color: #fed7aa; }
 .rules b { color: #b45309; }
-.quick-qty button { border-color: var(--line); background: #f6fbf9; min-height: 40px; }
+.quick-qty button { border-color: var(--line); background: #f6f9fd; min-height: 40px; }
 .quick-qty button:hover { background: var(--green-soft); }
 .m-slot.free { color: var(--green); border-color: var(--green); }
 .m-entrance { background: var(--green); }
-.m-slot.sel { outline-color: #fbbf24; }
+.m-slot.sel { outline-color: #f5891f; }
 
 /* ---------- respect "reduce motion" ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
                            transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- J&A: logo in the loading screen, customer bar, cash box ---------- */
+.intro-logo { display: block; width: 180px; max-width: 60vw; margin: 0 auto 10px; filter: drop-shadow(0 10px 20px rgba(0,0,0,.35)); }
+.intro-card h1 span { color: #f5891f; }
+.cust-bar { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+            background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 12px; padding: 10px 12px; color: #e2e8f0; text-align: start; }
+.cust-bar .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn.small-btn2 { padding: 6px 12px; min-height: 36px; font-size: .85rem; text-decoration: none; display: inline-flex; align-items: center; }
+.cash-box { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+.cash-box label { margin: 0 0 6px; }
+#walletMsg { margin-top: 10px; background: #e8f1fd; border-radius: 10px; padding: 10px 12px; }
+#walletMsg a { color: #1d6fd8; font-weight: 700; }

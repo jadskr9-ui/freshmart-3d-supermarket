@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" role="img" aria-label="J&amp;A Supermarket">
+  <!-- placeholder logo: replace img/logo.png with the real logo -->
+  <path d="M70 40h22l12 46h70l12-36H100" fill="none" stroke="#1d6fd8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="114" cy="102" r="7" fill="#f5891f"/><circle cx="164" cy="102" r="7" fill="#f5891f"/>
+  <path d="M150 30c10-12 24-12 30-6-8 10-22 12-30 6z" fill="#f5b21f"/>
+  <text x="120" y="160" text-anchor="middle" font-family="Rubik, Arial, sans-serif" font-size="56" font-weight="800">
+    <tspan fill="#1d6fd8">J</tspan><tspan fill="#f5891f">&amp;</tspan><tspan fill="#1d6fd8">A</tspan>
+  </text>
+  <text x="120" y="190" text-anchor="middle" font-family="Rubik, Arial, sans-serif" font-size="22" font-weight="700" fill="#64748b" letter-spacing="2">SUPERMARKET</text>
+</svg>

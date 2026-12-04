@@ -23,14 +23,21 @@
     A5W: 'Free spot – new shelf (left side)', A5E: 'Free spot – new shelf (right side)',
   };
   const KEY = 'fm3d_demo_db_v1';
+  const STORE_NAME = 'J&A Supermarket';
+  const RETURN_DAYS = 14, TOPUP_MAX = 1000, LOGIN_MAX_FAIL = 5;
+  const SECURITY_QUESTIONS = {
+    first_school: 'What was the name of your first school?', pet: 'What was the name of your first pet?',
+    city_born: 'In which city were you born?', best_friend: 'What is the name of your childhood best friend?',
+    mother_name: "What is your mother's first name?",
+  };
 
   // ---------- small helpers ----------
   const pad = n => String(n).padStart(2, '0');
   const now = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
   const dayPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const r2 = v => Math.round(v * 100) / 100;
-  class ApiError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
-  const fail = (msg, code = 422) => { throw new ApiError(msg, code); };
+  class ApiError extends Error { constructor(msg, code, field) { super(msg); this.code = code; this.field = field; } }
+  const fail = (msg, code = 422, field) => { throw new ApiError(msg, code, field); };
   async function sha(text) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fm3d:' + text));
     return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -129,6 +136,8 @@
     db.products.forEach(p => { if (!('brand' in p)) { p.brand = ''; p.image = null; } });
     localStorage.setItem(KEY, JSON.stringify(db));
   }
+  for (const t of ['wallet_transactions', 'reviews', 'reports']) { db[t] ||= []; db.seq[t] ||= 0; }
+  db.customers.forEach(c => { if (c.wallet_balance === undefined) c.wallet_balance = 0; });
   const save = () => localStorage.setItem(KEY, JSON.stringify(db));
   const insert = (table, row) => { row.id = ++db.seq[table]; db[table].push(row); return row; };
   const byId = (table, id) => db[table].find(r => r.id === +id);
@@ -137,6 +146,11 @@
     set id(v) { v ? sessionStorage.setItem('fm_admin', v) : sessionStorage.removeItem('fm_admin'); },
   };
   const isAdmin = () => !!session.id;
+  // the logged-in customer (kept in this browser, like the PHP session cookie)
+  const customer = {
+    get id() { return +localStorage.getItem('fm_customer') || 0; },
+    set id(v) { v ? localStorage.setItem('fm_customer', v) : localStorage.removeItem('fm_customer'); },
+  };
   const requireAdmin = () => { if (!isAdmin()) fail('Admin access only', 401); };
 
   // ---------- same rules as the PHP code ----------
@@ -168,6 +182,25 @@
              next_tier: next ? next.name : null, next_tier_in: next ? next.min_lifetime_pts - c.lifetime_points : 0, created_at: c.created_at };
   }
   const digits = s => String(s || '').replace(/\D/g, '');
+  const samePhone = (a, b) => { a = digits(a); b = digits(b); return a.length >= 6 && b.length >= 6 && a.slice(-8) === b.slice(-8); };
+  const needCustomer = () => { const id = customer.id; if (!id || !byId('customers', id)) throw new ApiError('Please log in first.', 401); return id; };
+  function newCardNumber() {
+    let num; do { num = `JA-${1000 + Math.floor(Math.random() * 9000)}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`; } while (db.customers.some(c => c.card_number === num));
+    return num;
+  }
+  function profileOf(id) {
+    const c = byId('customers', id);
+    return { ...cardInfo(id), phone2: c.phone2 || null, email: c.email || null, area: c.area || null, street: c.street || null,
+             building: c.building || null, lat: c.lat ?? null, lng: c.lng ?? null, wallet: r2(c.wallet_balance || 0),
+             orders: db.orders.filter(o => o.customer_id === id && o.status !== 'cancelled').length };
+  }
+  function walletMove(cid, amount, type, note, orderId = null) {
+    const c = byId('customers', cid), after = r2((c.wallet_balance || 0) + r2(amount));
+    if (after < -0.001) fail('Not enough money in your wallet.', 409);
+    c.wallet_balance = after;
+    insert('wallet_transactions', { customer_id: cid, type, amount: r2(amount), balance_after: after, note, order_id: orderId, created_at: now() });
+    return after;
+  }
   function findCard(q) {
     q = String(q || '').trim();
     if (!q) return null;
@@ -234,7 +267,7 @@
       const layout = [];
       for (const s of db.sections) for (const slot of s.shelves.split(',').filter(Boolean)) layout.push({ slot, section: s.name, color: s.sign_color });
       return {
-        store: 'FreshMart 3D', currency: '$', whish: '+961 70 123 456', is_admin: isAdmin(), layout,
+        store: STORE_NAME, currency: '$', whish: '+961 70 123 456', is_admin: isAdmin(), layout,
         colors: Object.fromEntries(db.sections.map(s => [s.name, s.sign_color])),
         products: db.products.map(decorate).filter(p => !p.expired && p.stock > 0).sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)),
       };
@@ -242,9 +275,10 @@
 
     async order(_, b) {
       if (isAdmin()) fail('Staff are logged in as admin and cannot buy. Log out first.', 403);
+      const customerId = needCustomer();                 // only logged-in customers can buy
       const name = (b.name || '').trim(), phone = (b.phone || '').trim(), address = (b.address || '').trim();
       if (!name || !phone || !address) fail('Please fill name, phone and address.');
-      if (!['cod', 'whish'].includes(b.payment)) fail('Choose a payment method.');
+      if (!['cod', 'whish', 'wallet'].includes(b.payment)) fail('Choose a payment method.');
       if (!Array.isArray(b.items) || !b.items.length) fail('Your cart is empty.');
       if (b.payment === 'whish' && (!(b.whish_phone || '').trim() || !(b.whish_ref || '').trim())) fail('Enter your Whish number and the transfer reference.');
       const lines = []; let subtotal = 0;
@@ -257,29 +291,168 @@
         lines.push([p, qty]); subtotal += p.final_price * qty;
       }
       subtotal = r2(subtotal);
-      let card = null, used = 0, disc = 0, earned = 0, upgrade = null;
-      if ((b.card_number || '').trim()) {
-        card = findCard(b.card_number);
-        if (!card) fail('Loyalty card not found.', 409);
+      let used = 0, disc = 0, earned = 0, upgrade = null;
+      const card = cardInfo(customerId);                   // your account IS your J&A card
+      {
         if (b.use_points) { const dollars = Math.min(Math.floor(card.points / POINTS_PER_DOLLAR_OFF), Math.floor(subtotal)); used = dollars * POINTS_PER_DOLLAR_OFF; disc = dollars; }
       }
       const total = r2(subtotal - disc);
-      if (card) earned = Math.floor(total * POINTS_PER_DOLLAR * card.multiplier);
-      const o = insert('orders', { customer_id: card ? card.id : null, customer_name: name, phone, address, payment_method: b.payment,
+      earned = Math.floor(total * POINTS_PER_DOLLAR * card.multiplier);
+      // cash on delivery: the change goes to the wallet ($100 for $99 -> $1)
+      let cash = b.payment === 'cod' && b.cash_given !== undefined && b.cash_given !== null && b.cash_given !== '' ? r2(+b.cash_given) : null, change = 0;
+      if (cash !== null) {
+        if (!(cash >= total)) fail(`The cash you give must be at least the total ($${total.toFixed(2)}).`, 409);
+        if (cash > total + 500) fail('That is too much cash for this order.', 409);
+        change = r2(cash - total);
+      }
+      if (b.payment === 'wallet' && (byId('customers', customerId).wallet_balance || 0) < total - 0.001) fail('Not enough money in your wallet.', 409);
+      const o = insert('orders', { customer_id: card.id, cash_given: cash, change_to_wallet: change, customer_name: name, phone, address, payment_method: b.payment,
         whish_phone: b.payment === 'whish' ? b.whish_phone : null, whish_ref: b.payment === 'whish' ? b.whish_ref : null,
-        subtotal, points_used: used, points_discount: disc, points_earned: earned, total, status: 'pending', created_at: now() });
+        subtotal, points_used: used, points_discount: disc, points_earned: earned, total, status: b.payment === 'wallet' ? 'paid' : 'pending', created_at: now() });
+      let wallet = null;
+      if (b.payment === 'wallet') wallet = walletMove(customerId, -total, 'payment', `Paid order #${o.id}`, o.id);
+      if (change > 0) wallet = walletMove(customerId, change, 'change', `Change from order #${o.id} (gave $${cash.toFixed(2)})`, o.id);
       for (const [p, qty] of lines) {
         insert('order_items', { order_id: o.id, product_id: p.id, name: `${p.brand || ''} ${p.name}`.trim(), qty, unit_price: p.final_price, on_sale: p.on_sale ? 1 : 0 });
         byId('products', p.id).stock -= qty;
         logStock(p.id, -qty, 'sale', `Sold to ${name}`, o.id);
       }
-      if (card) {
+      {
         if (used) addPoints(card.id, -used, 'redeem', `Used on order #${o.id}`, o.id);
         if (earned) upgrade = addPoints(card.id, earned, 'earn', `Order #${o.id}`, o.id);
         byId('customers', card.id).total_spent = r2(byId('customers', card.id).total_spent + total);
       }
       return { ok: true, order_id: o.id, payment: b.payment, subtotal, points_used: used, points_discount: disc, points_earned: earned, total,
-               card: card ? cardInfo(card.id) : null, upgrade };
+               card: cardInfo(card.id), upgrade, change, wallet: wallet ?? profileOf(customerId).wallet };
+    },
+
+    // ---------------- customer accounts (same rules as api/account.php) ----------------
+    async account(a, b) {
+      const s = (k, max = 255) => String(b[k] ?? '').trim().slice(0, max);
+      const checkPassword = (p, p2) => {
+        if (String(p || '').length < 6) fail('The password needs at least 6 characters.', 422, 'password');
+        if (p !== p2) fail('The two passwords are not the same.', 422, 'password2');
+      };
+      const fails = key => (JSON.parse(sessionStorage.getItem(key) || '[]')).filter(t => t > Date.now() - 300000);
+      const addFail = key => sessionStorage.setItem(key, JSON.stringify([...fails(key), Date.now()]));
+      switch (a) {
+        case 'status': { const id = customer.id && byId('customers', customer.id) ? customer.id : 0;
+          return { logged_in: !!id, user: id ? profileOf(id) : null, is_admin: isAdmin(), store: STORE_NAME, questions: SECURITY_QUESTIONS }; }
+        case 'signup': {
+          const name = s('name', 100), phone = s('phone', 30), phone2 = s('phone2', 30), email = s('email', 120);
+          const area = s('area', 80), street = s('street', 120), building = s('building', 80), q = s('question', 40), answer = s('answer', 100).toLowerCase();
+          if (name.length < 2) fail('Enter your full name.', 422, 'name');
+          if (digits(phone).length < 7) fail('Enter a valid phone number.', 422, 'phone');
+          if (phone2 && digits(phone2).length < 7) fail('The other number is not valid.', 422, 'phone2');
+          if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail('The email is not valid.', 422, 'email');
+          if (!area || !street || !building) fail('Enter your area, street and building.', 422, 'area');
+          checkPassword(b.password, b.password2);
+          if (!SECURITY_QUESTIONS[q] || answer.length < 2) fail('Choose a security question and write the answer.', 422, 'answer');
+          const old = db.customers.find(c => samePhone(c.phone, phone));
+          if (old && old.password_hash) fail('This phone number already has an account. Log in instead.', 409, 'phone');
+          const fields = { full_name: name, phone, phone2: phone2 || null, email: email || null, area, street, building,
+            lat: isFinite(+b.lat) && b.lat !== null && b.lat !== '' ? +(+b.lat).toFixed(6) : null,
+            lng: isFinite(+b.lng) && b.lng !== null && b.lng !== '' ? +(+b.lng).toFixed(6) : null,
+            password_hash: await sha('pw:' + b.password), security_question: q, security_answer_hash: await sha('ans:' + answer),
+            address: `Bldg ${building}, ${street}, ${area}` };
+          let id;
+          if (old) { Object.assign(old, fields); id = old.id; }
+          else {
+            const c = insert('customers', { card_number: newCardNumber(), ...fields, points: 0, lifetime_points: 0, total_spent: 0, tier_id: 1, wallet_balance: 0, created_at: now() });
+            addPoints(c.id, WELCOME_POINTS, 'welcome', 'Welcome gift'); id = c.id;
+          }
+          customer.id = id;
+          return { ok: true, claimed: !!old, user: profileOf(id) };
+        }
+        case 'login': {
+          if (fails('fm_login_fails').length >= LOGIN_MAX_FAIL) fail('Too many wrong tries. Wait 5 minutes and try again.', 429);
+          const who = s('login', 100), pass = String(b.password || '');
+          if (!who || !pass) fail('Enter your name or phone and your password.');
+          const norm = x => x.toLowerCase().replace(/\s+/g, ' ').trim(), h = await sha('pw:' + pass);
+          const ok = db.customers.filter(c => c.password_hash && (norm(c.full_name) === norm(who) || samePhone(c.phone, who)) && c.password_hash === h);
+          if (ok.length !== 1) { addFail('fm_login_fails'); fail(ok.length > 1 ? 'More than one account has this name. Log in with your phone number.' : 'Wrong name/phone or password.', 401); }
+          sessionStorage.removeItem('fm_login_fails');
+          customer.id = ok[0].id;
+          return { ok: true, user: profileOf(ok[0].id) };
+        }
+        case 'logout': customer.id = 0; return { ok: true };
+        case 'forgot_question': { const c = db.customers.find(c => samePhone(c.phone, s('phone', 30)));
+          if (!c || !c.password_hash || !c.security_question) fail('No account with this phone number.', 404);
+          return { question: c.security_question }; }
+        case 'forgot_reset': {
+          if (fails('fm_reset_fails').length >= LOGIN_MAX_FAIL) fail('Too many wrong answers. Wait 5 minutes and try again.', 429);
+          const c = db.customers.find(c => samePhone(c.phone, s('phone', 30)));
+          if (!c || !c.password_hash) fail('No account with this phone number.', 404);
+          if (await sha('ans:' + s('answer', 100).toLowerCase()) !== c.security_answer_hash) { addFail('fm_reset_fails'); fail('The answer is not correct.', 401, 'answer'); }
+          checkPassword(b.password, b.password2);
+          c.password_hash = await sha('pw:' + b.password);
+          sessionStorage.removeItem('fm_reset_fails');
+          customer.id = c.id;
+          return { ok: true, user: profileOf(c.id) };
+        }
+        case 'orders': { const id = needCustomer();
+          const orders = db.orders.filter(o => o.customer_id === id).sort((x, y) => y.id - x.id).slice(0, 50).map(o => ({ ...o,
+            items: db.order_items.filter(i => i.order_id === o.id).map(i => ({ id: i.id, name: i.name, qty: i.qty, returned_qty: i.returned_qty || 0, unit_price: i.unit_price, on_sale: i.on_sale })),
+            can_return: o.status !== 'cancelled' && Date.parse(o.created_at.replace(' ', 'T')) > Date.now() - RETURN_DAYS * 86400000,
+            reviewed: db.reviews.some(r => r.order_id === o.id) }));
+          return { orders, return_days: RETURN_DAYS }; }
+        case 'return_items': { const id = needCustomer();
+          const o = db.orders.find(o => o.id === +b.order_id && o.customer_id === id);
+          if (!o) fail('Order not found.', 409);
+          if (o.status === 'cancelled') fail('This order was cancelled.', 409);
+          if (Date.parse(o.created_at.replace(' ', 'T')) < Date.now() - RETURN_DAYS * 86400000) fail(`Returns are only possible ${RETURN_DAYS} days after the order.`, 409);
+          const share = o.subtotal > 0 ? o.total / o.subtotal : 1;
+          const plan = [];
+          for (const it of b.items || []) {
+            const qty = +it.qty | 0; if (qty <= 0) continue;
+            const line = db.order_items.find(i => i.id === +it.id && i.order_id === o.id);
+            if (!line) fail('Item not found in this order.', 409);
+            const left = line.qty - (line.returned_qty || 0);
+            if (qty > left) fail(`You can return at most ${left} × ${line.name}.`, 409);
+            plan.push([line, qty]);
+          }
+          if (!plan.length) fail('Choose what you want to return.', 409);
+          let refund = 0, count = 0;
+          for (const [line, qty] of plan) {
+            line.returned_qty = (line.returned_qty || 0) + qty;
+            const p = byId('products', line.product_id);
+            if (p) { p.stock += qty; logStock(p.id, qty, 'return', `Returned from order #${o.id}`, o.id); }
+            refund += line.unit_price * qty * share; count += qty;
+          }
+          refund = r2(refund);
+          const wallet = walletMove(id, refund, 'refund', `Returned ${count} item${count > 1 ? 's' : ''} from order #${o.id}`, o.id);
+          return { ok: true, refund, wallet }; }
+        case 'wallet': { const id = needCustomer();
+          return { balance: profileOf(id).wallet, history: db.wallet_transactions.filter(w => w.customer_id === id).sort((x, y) => y.id - x.id).slice(0, 100) }; }
+        case 'topup': { const id = needCustomer(); const amount = r2(+b.amount || 0);
+          if (amount <= 0 || amount > TOPUP_MAX) fail(`Enter an amount between $1 and $${TOPUP_MAX}.`);
+          return { ok: true, wallet: walletMove(id, amount, 'topup', 'Money added to the wallet') }; }
+        case 'reviews': {
+          const rows = [...db.reviews].sort((x, y) => y.id - x.id).slice(0, 30).map(r => {
+            const parts = ((byId('customers', r.customer_id) || {}).full_name || 'Customer').trim().split(/\s+/);
+            return { rating: r.rating, comment: r.comment, created_at: r.created_at, name: parts[0] + (parts[1] ? ` ${parts[1][0]}.` : '') };
+          });
+          const n = db.reviews.length;
+          return { reviews: rows, average: n ? Math.round(db.reviews.reduce((t, r) => t + r.rating, 0) / n * 10) / 10 : null, count: n }; }
+        case 'review_add': { const id = needCustomer();
+          const o = db.orders.find(o => o.id === +b.order_id && o.customer_id === id && o.status !== 'cancelled');
+          if (!o) fail('You can only review an order you bought.', 403);
+          if (db.reviews.some(r => r.order_id === o.id)) fail('You already reviewed this order.', 409);
+          const rating = +b.rating | 0, comment = s('comment', 1000);
+          if (rating < 1 || rating > 5) fail('Choose 1 to 5 stars.', 422, 'rating');
+          if (comment.length < 3) fail('Write a few words.', 422, 'comment');
+          insert('reviews', { customer_id: id, order_id: o.id, rating, comment, created_at: now() });
+          return { ok: true }; }
+        case 'report': {
+          const msg = s('message', 2000);
+          if (msg.length < 5) fail('Describe the problem in a few words.', 422, 'message');
+          const id = customer.id && byId('customers', customer.id) ? customer.id : null;
+          const p = id ? byId('customers', id) : null;
+          insert('reports', { customer_id: id, name: s('name', 100) || p?.full_name || null, contact: s('contact', 120) || p?.phone || null,
+                              topic: s('topic', 40) || 'other', message: msg, status: 'new', created_at: now() });
+          return { ok: true }; }
+      }
+      fail('Unknown action', 400);
     },
 
     async loyalty(a, b) {
@@ -296,8 +469,7 @@
         const name = (b.name || '').trim(), phone = (b.phone || '').trim();
         if (!name || !phone) fail('Name and phone are needed for a card.');
         if (findCard(phone)) fail('This phone already has a card. Search for it instead.', 409);
-        let num; do { num = `FM-${1000 + Math.floor(Math.random() * 9000)}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`; } while (db.customers.some(c => c.card_number === num));
-        const c = insert('customers', { card_number: num, full_name: name, phone, address: (b.address || '').trim() || null, points: 0, lifetime_points: 0, total_spent: 0, tier_id: 1, created_at: now() });
+        const c = insert('customers', { card_number: newCardNumber(), full_name: name, phone, address: (b.address || '').trim() || null, points: 0, lifetime_points: 0, total_spent: 0, tier_id: 1, created_at: now() });
         addPoints(c.id, WELCOME_POINTS, 'welcome', 'Welcome gift');
         return cardInfo(c.id);
       }
@@ -351,7 +523,7 @@
             top_products: Object.entries(sold).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([name, s]) => ({ name, sold: s })),
           };
         }
-        case 'customers': return db.customers.map(c => ({ ...c, tier: tierOf(c).name, tier_color: tierOf(c).color, orders: db.orders.filter(o => o.customer_id === c.id).length }))
+        case 'customers': return db.customers.map(({ password_hash, security_answer_hash, ...c }) => ({ ...c, has_account: !!password_hash, tier: tierOf(c).name, tier_color: tierOf(c).color, orders: db.orders.filter(o => o.customer_id === c.id).length }))
           .sort((x, y) => y.lifetime_points - x.lifetime_points);
         case 'customer_history': return db.points_transactions.filter(t => t.customer_id === +q.get('id')).sort((x, y) => y.id - x.id);
         case 'bonus_points': {
@@ -454,7 +626,14 @@
           card_number: o.customer_id ? (byId('customers', o.customer_id) || {}).card_number : null,
           items: db.order_items.filter(i => i.order_id === o.id) }));
         case 'order_status': if (!['pending', 'paid', 'delivered', 'cancelled'].includes(b.status)) fail('Bad status');
-          byId('orders', b.id).status = b.status; return { ok: true };
+          { const o = byId('orders', b.id); if (!o) fail('Order not found', 404);
+            if (b.status === 'cancelled' && o.status !== 'cancelled' && o.payment_method === 'wallet' && o.customer_id) walletMove(o.customer_id, o.total, 'refund', `Order #${o.id} cancelled`, o.id);
+            o.status = b.status; return { ok: true }; }
+        case 'messages': return {
+          reports: [...db.reports].sort((x, y) => y.id - x.id).map(r => ({ ...r, card_number: r.customer_id ? (byId('customers', r.customer_id) || {}).card_number : null })),
+          reviews: [...db.reviews].sort((x, y) => y.id - x.id).map(r => ({ ...r, full_name: (byId('customers', r.customer_id) || {}).full_name, card_number: (byId('customers', r.customer_id) || {}).card_number })) };
+        case 'report_done': { const r = byId('reports', b.id); if (r) r.status = r.status === 'new' ? 'done' : 'new'; return { ok: true }; }
+        case 'delete_review': db.reviews = db.reviews.filter(r => r.id !== +b.id); return { ok: true };
         case 'faces': return db.admin_faces.map(f => ({ id: f.id, label: f.label, created_at: f.created_at, last_used: f.last_used }));
         case 'delete_face': db.admin_faces = db.admin_faces.filter(f => f.id !== +b.id); return { ok: true };
         case 'change_pin': if (!/^\d{4,12}$/.test(String(b.pin || ''))) fail('The PIN must be 4 to 12 digits.');
@@ -479,7 +658,7 @@
       save();
     } catch (e) {
       status = e.code || 500;
-      data = { error: e.message || 'Error' };
+      data = { error: e.message || 'Error', ...(e.field ? { field: e.field } : {}) };
     }
     return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
   };

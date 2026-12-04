@@ -5,7 +5,7 @@ define('DB_NAME', 'supermarket3d');
 define('DB_USER', 'root');
 define('DB_PASS', '');              // XAMPP default: empty password
 
-define('STORE_NAME', 'FreshMart 3D');
+define('STORE_NAME', 'J&A Supermarket');
 define('WHISH_STORE_NUMBER', '+961 70 123 456'); // number customers send Whish Money to
 define('CURRENCY', '$');
 

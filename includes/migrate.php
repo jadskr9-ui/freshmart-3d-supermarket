@@ -138,6 +138,52 @@ function migrate(PDO $pdo): void {
             }
         }
     }
+
+    // ---- customer accounts, wallet, reviews, reports, returns (J&A Supermarket) ----
+    foreach ([
+        'password_hash'        => 'VARCHAR(255) NULL',
+        'phone2'               => 'VARCHAR(30) NULL',
+        'email'                => 'VARCHAR(120) NULL',
+        'area'                 => 'VARCHAR(80) NULL',
+        'street'               => 'VARCHAR(120) NULL',
+        'building'             => 'VARCHAR(80) NULL',
+        'lat'                  => 'DECIMAL(9,6) NULL',
+        'lng'                  => 'DECIMAL(9,6) NULL',
+        'security_question'    => 'VARCHAR(40) NULL',
+        'security_answer_hash' => 'VARCHAR(255) NULL',
+        'wallet_balance'       => 'DECIMAL(10,2) NOT NULL DEFAULT 0',
+    ] as $col => $type) {
+        if (!column_exists($pdo, 'customers', $col)) $pdo->exec("ALTER TABLE customers ADD COLUMN $col $type");
+    }
+    if (!column_exists($pdo, 'order_items', 'returned_qty'))
+        $pdo->exec('ALTER TABLE order_items ADD COLUMN returned_qty INT NOT NULL DEFAULT 0');
+    if (!column_exists($pdo, 'orders', 'cash_given')) {
+        $pdo->exec('ALTER TABLE orders ADD COLUMN cash_given DECIMAL(10,2) NULL, ADD COLUMN change_to_wallet DECIMAL(10,2) NOT NULL DEFAULT 0');
+    }
+    $pm = $pdo->query("SHOW COLUMNS FROM orders LIKE 'payment_method'")->fetch();
+    if ($pm && strpos($pm['Type'], 'wallet') === false)
+        $pdo->exec("ALTER TABLE orders MODIFY payment_method ENUM('cod','whish','wallet') NOT NULL");
+    $rs = $pdo->query("SHOW COLUMNS FROM stock_movements LIKE 'reason'")->fetch();
+    if ($rs && strpos($rs['Type'], 'return') === false)
+        $pdo->exec("ALTER TABLE stock_movements MODIFY reason ENUM('new','restock','sale','adjust','return') NOT NULL");
+    $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+    if (!table_exists($tables, 'wallet_transactions')) $pdo->exec("CREATE TABLE wallet_transactions (
+        id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL,
+        type ENUM('topup','payment','change','refund','adjust') NOT NULL,
+        amount DECIMAL(10,2) NOT NULL, balance_after DECIMAL(10,2) NOT NULL, note VARCHAR(255) NULL, order_id INT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL)");
+    if (!table_exists($tables, 'reviews')) $pdo->exec("CREATE TABLE reviews (
+        id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, order_id INT NOT NULL UNIQUE,
+        rating TINYINT NOT NULL, comment TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE)");
+    if (!table_exists($tables, 'reports')) $pdo->exec("CREATE TABLE reports (
+        id INT AUTO_INCREMENT PRIMARY KEY, customer_id INT NULL, name VARCHAR(100) NULL, contact VARCHAR(120) NULL,
+        topic VARCHAR(40) NOT NULL DEFAULT 'other', message TEXT NOT NULL, status ENUM('new','done') NOT NULL DEFAULT 'new',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL)");
 }
 
 /** slot key => section id, read from sections.shelves */

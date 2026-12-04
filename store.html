@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J&amp;A Supermarket – 3D Store</title>
+  <link rel="icon" href="img/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <script type="importmap">
+  { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <!-- ===== Loading screen (fades out, then the doors open by themselves) ===== -->
+  <div id="intro" class="overlay">
+    <div class="intro-card">
+      <img class="intro-logo" src="img/logo.png" onerror="this.onerror=null;this.src='img/logo.svg'" alt="J&amp;A Supermarket">
+      <h1>J&amp;A <span>Supermarket</span></h1>
+      <p class="tag" id="loadText">Opening the store…</p>
+      <div class="loader"><div></div></div>
+      <p id="loadError" class="error"></p>
+    </div>
+  </div>
+
+  <!-- ===== Start / pause screen (click locks the mouse) ===== -->
+  <div id="pause" class="overlay hidden">
+    <div class="pause-card">
+      <h2 id="pauseTitle">Welcome to J&amp;A Supermarket!</h2>
+      <p id="pauseText">Click anywhere to start shopping.</p>
+      <div id="pauseCart" class="mini-cart"></div>
+      <div class="controls">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</div>
+        <div><kbd>Shift</kbd> Run · <kbd>Space</kbd> Jump</div>
+        <div><kbd>Mouse</kbd> Look</div>
+        <div><kbd>Left-click</kbd> Add to cart</div>
+        <div><kbd>Right-click</kbd> / <kbd>F</kbd> Inspect</div>
+        <div><kbd>E</kbd> Cashier / Door</div>
+        <div><kbd>Q</kbd> Put back (at its shelf)</div>
+      </div>
+      <p class="small pc-only" style="color:#cbd5e1;margin-top:16px">Pay at the <b>Cashier</b> near the entrance. Items close to expiry are cheaper in the <b>Sale Corner</b> (back right).
+        Press <kbd>Esc</kbd> any time to free the mouse.</p>
+      <div id="custBar" class="cust-bar hidden">
+        <span>👤 <b id="custName"></b> · 👛 <b id="custWallet"></b></span>
+        <span class="row"><a href="index.html" class="btn ghost small-btn2">🏠 Home</a>
+          <a href="index.html?panel=orders" class="btn ghost small-btn2">🧾 My orders</a>
+          <button id="custLogout" class="btn ghost small-btn2">Log out</button></span>
+      </div>
+      <div id="adminBar" class="admin-bar hidden">
+        👤 You are logged in as <b>admin</b> – staff cannot buy products.
+        <div class="row" style="margin-top:8px">
+          <button id="logoutBtn" class="btn">Log out &amp; shop</button>
+          <a href="admin.html" class="btn ghost" style="text-decoration:none">Admin panel</a>
+        </div>
+      </div>
+      <button id="resumeBtn" class="btn big" style="margin-top:16px">▶ Start shopping</button>
+    </div>
+  </div>
+
+  <!-- ===== HUD ===== -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="productTip" class="hidden"></div>
+    <div id="hint" class="hidden"></div>
+    <div id="cartBadge">🛒 <span id="cartCount">0</span> · <span id="cartTotal">$0.00</span></div>
+    <div id="minimapLabel">📍 <span id="zoneName">Entrance</span></div>
+    <div id="adminTag" class="hidden">👤 ADMIN MODE · cannot buy</div>
+  </div>
+
+  <!-- ===== Inspect a product ===== -->
+  <div id="inspect" class="hidden">
+    <div class="inspect-card" id="inspectCard"></div>
+    <div class="inspect-help"><kbd>Mouse</kbd> turn it · <kbd>Left-click</kbd> add to cart · <kbd>Right-click</kbd> / <kbd>F</kbd> put back</div>
+  </div>
+
+  <!-- ===== Cashier scanning ===== -->
+  <div id="scanPanel" class="hidden">
+    <div class="scan-head">🧾 <b>J&amp;A Supermarket</b> · Register 1<span id="scanCount"></span></div>
+    <div id="scanLines" class="scan-lines"></div>
+    <div class="scan-total"><span>TOTAL</span><b id="scanTotal">$0.00</b></div>
+    <button id="skipScan" class="btn ghost small-btn">Skip ⏩</button>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- ===== Checkout ===== -->
+  <div id="checkout" class="overlay hidden">
+    <div class="modal wide">
+      <button class="close" data-close>&times;</button>
+      <div id="checkoutForm">
+        <h2>💳 Payment</h2>
+        <div class="checkout-grid">
+          <div>
+            <h3>Receipt</h3>
+            <div id="cartList" class="cart-list"></div>
+            <div class="totals">
+              <div><span>Subtotal</span><span id="subTotal">$0.00</span></div>
+              <div><span>Sale savings</span><span id="savedAmt">$0.00</span></div>
+              <div id="pointsRow" class="hidden"><span>Points discount</span><span id="pointsAmt">-$0.00</span></div>
+              <div class="grand"><span>Total</span><span id="grandTotal">$0.00</span></div>
+              <div id="earnRow" class="earn hidden"></div>
+            </div>
+          </div>
+          <form id="payForm">
+            <h3>Your details</h3>
+            <label>Full name <input name="name" required autocomplete="off"></label>
+            <label>Phone <input name="phone" required placeholder="+961 …" autocomplete="off"></label>
+            <label>Address <input name="address" required></label>
+
+            <!-- loyalty card -->
+            <h3>⭐ Your J&amp;A card</h3>
+            <div id="cardArea" class="hidden">
+              <p class="small" id="cardAutoMsg">Type your name and phone above – if you have a card, the cashier finds it automatically.</p>
+              <div id="cardSearch" class="card-search">
+                <input id="cardQuery" placeholder="Card number (FM-…) or phone">
+                <button type="button" class="btn" id="cardFind">Scan card</button>
+              </div>
+              <button type="button" class="link" id="cardNewBtn">No card? Get one free (+50 points)</button>
+              <div id="cardNew" class="hidden card-new">
+                <input id="newName" placeholder="Full name">
+                <input id="newPhone" placeholder="Phone">
+                <button type="button" class="btn full" id="cardCreate">Create my card</button>
+              </div>
+              <p id="cardError" class="error"></p>
+            </div>
+            <div id="cardShow" class="hidden"></div>
+
+            <h3>Payment</h3>
+            <div class="pay-options">
+              <label class="pay-opt"><input type="radio" name="payment" value="cod" checked>
+                <span>💵<b>Cash on delivery</b><small>Pay when it arrives</small></span></label>
+              <label class="pay-opt"><input type="radio" name="payment" value="whish">
+                <span>📱<b>Whish Money</b><small>Transfer from your Whish app</small></span></label>
+              <label class="pay-opt"><input type="radio" name="payment" value="wallet">
+                <span>👛<b>J&amp;A wallet</b><small id="walletBal">Balance $0.00</small></span></label>
+            </div>
+            <div id="cashBox" class="cash-box">
+              <label>How much cash will you give the driver? <small>(optional)</small>
+                <input name="cash_given" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 100"></label>
+              <p class="small" id="changeMsg">The change goes to your J&amp;A wallet – for example, you pay $100 for $99 and $1 is added to your wallet.</p>
+            </div>
+            <p id="walletMsg" class="small hidden"></p>
+            <div id="whishBox" class="whish hidden">
+              <p>Open the Whish Money app and send <b id="whishAmt">$0.00</b> to <b id="whishNum"></b>.
+                 Then enter your Whish number and the transfer reference below.</p>
+              <label>Your Whish number <input name="whish_phone"></label>
+              <label>Transfer reference <input name="whish_ref" placeholder="e.g. WSH-48213"></label>
+            </div>
+            <p id="payError" class="error"></p>
+            <button class="btn big full" id="payBtn">Place order</button>
+          </form>
+        </div>
+      </div>
+      <div id="receipt" class="hidden"></div>
+    </div>
+  </div>
+
+  <!-- ===== Admin door: Face ID first, PIN as backup ===== -->
+  <div id="adminDoor" class="overlay hidden">
+    <div class="modal scanner-modal">
+      <button class="close" data-close>&times;</button>
+      <h2>🔒 Staff only</h2>
+      <div id="faceBox" class="facebox">
+        <video id="faceVideo" muted playsinline></video>
+        <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" id="faceRing"/></svg>
+      </div>
+      <div id="pinBox" class="pin-box hidden">
+        <div id="pinDots" class="pin-dots"></div>
+        <div class="pin-pad">
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+          <button data-k="del" class="fn">⌫</button><button data-k="0">0</button><button data-k="ok" class="fn ok">✓</button>
+        </div>
+      </div>
+      <p id="doorMsg">Checking…</p>
+      <div id="doorActions"></div>
+      <button id="pinLink" class="pin-link">🔢 Enter with PIN</button>
+    </div>
+  </div>
+
+  <script src="js/demo-api.js"></script>
+  <script type="module" src="js/shop.js"></script>
+</body>
+</html>

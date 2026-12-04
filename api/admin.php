@@ -56,7 +56,10 @@ case 'stats':
     ]);
 
 case 'customers':
-    json_out($pdo->query('SELECT c.*, t.name AS tier, t.color AS tier_color,
+    // never send password / security answer hashes to the browser
+    json_out($pdo->query('SELECT c.id, c.card_number, c.full_name, c.phone, c.phone2, c.email, c.address, c.area, c.street, c.building,
+                                 c.points, c.lifetime_points, c.total_spent, c.tier_id, c.created_at, c.wallet_balance,
+                                 (c.password_hash IS NOT NULL) AS has_account, t.name AS tier, t.color AS tier_color,
                                  (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS orders
                           FROM customers c JOIN loyalty_tiers t ON t.id = c.tier_id
                           ORDER BY c.lifetime_points DESC')->fetchAll());
@@ -217,7 +220,7 @@ case 'delete_product':
 case 'orders':
     $orders = $pdo->query('SELECT o.*, c.card_number FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
                            ORDER BY o.created_at DESC LIMIT 200')->fetchAll();
-    $items  = $pdo->prepare('SELECT name, qty, unit_price, on_sale FROM order_items WHERE order_id=?');
+    $items  = $pdo->prepare('SELECT name, qty, returned_qty, unit_price, on_sale FROM order_items WHERE order_id=?');
     foreach ($orders as &$o) {
         $items->execute([$o['id']]);
         $o['items'] = $items->fetchAll();
@@ -227,7 +230,32 @@ case 'orders':
 case 'order_status':
     $status = $in['status'] ?? '';
     if (!in_array($status, ['pending','paid','delivered','cancelled'], true)) json_out(['error' => 'Bad status'], 422);
-    $pdo->prepare('UPDATE orders SET status=? WHERE id=?')->execute([$status, (int)($in['id'] ?? 0)]);
+    $st = $pdo->prepare('SELECT * FROM orders WHERE id=?');
+    $st->execute([(int)($in['id'] ?? 0)]);
+    $o = $st->fetch();
+    if (!$o) json_out(['error' => 'Order not found'], 404);
+    $pdo->beginTransaction();
+    $pdo->prepare('UPDATE orders SET status=? WHERE id=?')->execute([$status, $o['id']]);
+    // cancelling an order paid with the wallet gives the money back to the wallet
+    if ($status === 'cancelled' && $o['status'] !== 'cancelled' && $o['payment_method'] === 'wallet' && $o['customer_id']) {
+        require_once __DIR__ . '/../includes/account.php';
+        wallet_move($pdo, (int)$o['customer_id'], (float)$o['total'], 'refund', "Order #{$o['id']} cancelled", (int)$o['id']);
+    }
+    $pdo->commit();
+    json_out(['ok' => true]);
+
+case 'messages':     // problem reports + customer reviews
+    json_out([
+        'reports' => $pdo->query('SELECT r.*, c.card_number FROM reports r LEFT JOIN customers c ON c.id = r.customer_id ORDER BY r.id DESC LIMIT 200')->fetchAll(),
+        'reviews' => $pdo->query('SELECT r.*, c.full_name, c.card_number FROM reviews r JOIN customers c ON c.id = r.customer_id ORDER BY r.id DESC LIMIT 200')->fetchAll(),
+    ]);
+
+case 'report_done':
+    $pdo->prepare("UPDATE reports SET status = IF(status='new','done','new') WHERE id=?")->execute([(int)($in['id'] ?? 0)]);
+    json_out(['ok' => true]);
+
+case 'delete_review':
+    $pdo->prepare('DELETE FROM reviews WHERE id=?')->execute([(int)($in['id'] ?? 0)]);
     json_out(['ok' => true]);
 
 case 'faces':

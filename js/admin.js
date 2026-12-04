@@ -31,7 +31,7 @@ function toast(msg) {
 
 // ---------- tabs ----------
 const loaders = { dashboard: loadStats, products: loadProducts, stock: loadStock, sale: loadProducts, orders: loadOrders,
-                  customers: () => { loadCustomers(); loadTiers(); }, store: loadStore, security: () => { loadFaces(); loadLogins(); } };
+                  customers: () => { loadCustomers(); loadTiers(); }, store: loadStore, messages: loadMessages, security: () => { loadFaces(); loadLogins(); } };
 document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('hidden', t.id !== 'tab-' + btn.dataset.tab));
@@ -67,12 +67,12 @@ async function loadCustomers() {
 function renderCustomers() {
   const q = $('#custSearch').value.toLowerCase();
   const list = customers.filter(c => (c.full_name + c.card_number + c.phone).toLowerCase().includes(q));
-  $('#custTable').innerHTML = list.length ? `<tr><th>Card</th><th>Name</th><th>Phone</th><th>Level</th><th>Points</th><th>Lifetime</th><th>Spent</th><th>Orders</th><th></th></tr>` +
+  $('#custTable').innerHTML = list.length ? `<tr><th>Card</th><th>Name</th><th>Phone</th><th>Level</th><th>Points</th><th>Lifetime</th><th>Spent</th><th>Wallet</th><th>Orders</th><th></th></tr>` +
     list.map(c => `<tr>
-      <td><b style="font-family:monospace">${esc(c.card_number)}</b></td><td>${esc(c.full_name)}</td><td>${esc(c.phone)}</td>
+      <td><b style="font-family:monospace">${esc(c.card_number)}</b></td><td>${esc(c.full_name)}${+c.has_account ? '' : ' <small title="Card made at the cashier, no online account yet" style="color:#94a3b8">(no account)</small>'}</td><td>${esc(c.phone)}</td>
       <td><span class="pill" style="background:${c.tier_color};color:#fff">${esc(c.tier)}</span></td>
       <td><b>${(+c.points).toLocaleString()}</b></td><td>${(+c.lifetime_points).toLocaleString()}</td>
-      <td>${money(c.total_spent)}</td><td>${c.orders}</td>
+      <td>${money(c.total_spent)}</td><td><b>${money(c.wallet_balance || 0)}</b></td><td>${c.orders}</td>
       <td><button class="icon-btn" data-hist="${c.id}">📜</button><button class="icon-btn" data-bonus="${c.id}">⭐</button><button class="icon-btn" data-delcust="${c.id}">🗑️</button></td>
     </tr>`).join('') : '<tr><td style="padding:24px;color:#64748b">No customers.</td></tr>';
 }
@@ -334,13 +334,39 @@ async function loadOrders() {
         </select>
       </div>
       <div class="meta">📞 ${esc(o.phone)} · 📍 ${esc(o.address)} · ${o.created_at}</div>
-      <div class="meta">${o.payment_method === 'cod' ? '💵 Cash on delivery'
+      <div class="meta">${o.payment_method === 'cod' ? '💵 Cash on delivery' + (o.cash_given ? ` · gives ${money(o.cash_given)}, change ${money(o.change_to_wallet)} → wallet` : '')
+        : o.payment_method === 'wallet' ? '👛 Paid with the J&A wallet'
         : `📱 Whish Money from ${esc(o.whish_phone)} · ref <b>${esc(o.whish_ref)}</b>`}
         ${o.card_number ? ` · ⭐ Card <b>${esc(o.card_number)}</b>: +${o.points_earned} pts${+o.points_used ? `, used ${o.points_used} pts (-${money(o.points_discount)})` : ''}` : ''}</div>
-      <ul>${o.items.map(i => `<li>${i.qty} × ${esc(i.name)} – ${money(i.unit_price)}${+i.on_sale ? ' <span class="pill sale">sale</span>' : ''}</li>`).join('')}</ul>
+      <ul>${o.items.map(i => `<li>${i.qty} × ${esc(i.name)} – ${money(i.unit_price)}${+i.on_sale ? ' <span class="pill sale">sale</span>' : ''}${+i.returned_qty ? ` <span class="pill">${i.returned_qty} returned</span>` : ''}</li>`).join('')}</ul>
     </div>`).join('') : '<div class="panel">No orders yet.</div>';
 }
 $('#orderFilter').addEventListener('change', loadOrders);
+
+// ---------- reviews + problem reports ----------
+async function loadMessages() {
+  const { reports, reviews } = await api('messages');
+  const open = reports.filter(r => r.status === 'new').length;
+  $('#newReports').textContent = open; $('#newReports').classList.toggle('hidden', !open);
+  $('#reportList').innerHTML = reports.length ? reports.map(r => `
+    <div class="order" style="${r.status === 'done' ? 'opacity:.6' : ''}">
+      <div class="order-top"><div><b>#${r.id}</b> · ${esc(r.topic)} · ${esc(r.name || 'Guest')}${r.contact ? ' · ' + esc(r.contact) : ''}${r.card_number ? ` · ⭐ ${esc(r.card_number)}` : ''}
+        <span class="pill ${r.status === 'new' ? 'pending' : 'delivered'}">${r.status}</span></div>
+        <button class="btn" data-report="${r.id}">${r.status === 'new' ? 'Mark done' : 'Reopen'}</button></div>
+      <p style="margin-top:6px">${esc(r.message)}</p><div class="meta">${r.created_at}</div>
+    </div>`).join('') : '<p class="small">No reports. 🎉</p>';
+  $('#reviewList').innerHTML = reviews.length ? reviews.map(r => `
+    <div class="order">
+      <div class="order-top"><div><b style="color:#f5891f">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</b> · ${esc(r.full_name || '?')} · order #${r.order_id}</div>
+        <button class="btn danger" data-delreview="${r.id}">Delete</button></div>
+      <p style="margin-top:6px">${esc(r.comment)}</p><div class="meta">${r.created_at}</div>
+    </div>`).join('') : '<p class="small">No reviews yet.</p>';
+}
+$('#tab-messages').addEventListener('click', async e => {
+  const rep = e.target.closest('[data-report]'), del = e.target.closest('[data-delreview]');
+  if (rep) { await api('report_done', { id: +rep.dataset.report }); loadMessages(); }
+  if (del && confirm('Delete this review?')) { await api('delete_review', { id: +del.dataset.delreview }); toast('Review deleted'); loadMessages(); }
+});
 $('#orderList').addEventListener('change', async e => {
   const id = e.target.dataset.order;
   if (!id) return;
@@ -524,7 +550,7 @@ $('#newSection').addEventListener('submit', async e => {
 });
 
 
-$('#logoutBtn').addEventListener('click', async () => { await logout(); location.href = 'index.html'; });
+$('#logoutBtn').addEventListener('click', async () => { await logout(); location.href = 'store.html'; });
 
 // start: only logged-in staff see the panel
 (async () => {
