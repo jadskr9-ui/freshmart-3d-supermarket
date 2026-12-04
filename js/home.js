@@ -29,7 +29,7 @@ function toast(msg) {
 
 // ---------------------------------------------------------------- language + theme
 $('#langBtn').addEventListener('click', () => setLang(getLang() === 'ar' ? 'en' : 'ar'));
-document.addEventListener('langchange', () => { renderUser(); fillQuestions(); loadReviews(); if (currentPanel) openPanel(currentPanel); });
+document.addEventListener('langchange', () => { renderUser(); fillQuestions(); loadReviews(); loadDeals(); if (currentPanel) openPanel(currentPanel); });
 $('#themeBtn').addEventListener('click', () => {
   const dark = document.documentElement.dataset.theme !== 'dark';
   if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
@@ -40,6 +40,7 @@ $('#themeBtn').addEventListener('click', () => {
 // ---------------------------------------------------------------- 3D logo follows the mouse
 const stage = $('#logoStage'), logo = $('#logo3d');
 stage.addEventListener('pointermove', e => {
+  if (document.body.classList.contains('entering')) return;
   const r = stage.getBoundingClientRect();
   const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
   logo.style.transform = `rotateY(${x * 28}deg) rotateX(${-y * 28}deg)`;
@@ -173,11 +174,19 @@ $('#reportForm').addEventListener('submit', e => {
 });
 
 // ---------------------------------------------------------------- enter the store (login first)
-$('#enterBtn').addEventListener('click', () => {
-  if (user) { location.href = 'store.html'; return; }
-  sessionStorage.setItem('ja_after_login', 'store');
-  openModal('loginModal', t('login_needed'));
-});
+function enterStore() {
+  if (!user) {                                     // guests log in first, then go straight in
+    sessionStorage.setItem('ja_after_login', 'store');
+    openModal('loginModal', t('login_needed'));
+    return;
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { location.href = 'store.html'; return; }
+  document.body.classList.add('entering');         // the logo grows like a door opening, then the store loads
+  setTimeout(() => { location.href = 'store.html'; }, 650);
+}
+$('#enterBtn').addEventListener('click', enterStore);
+$('#saleEnter').addEventListener('click', enterStore);
+addEventListener('pageshow', () => document.body.classList.remove('entering'));   // coming back with the Back button
 
 // ---------------------------------------------------------------- logged in / out
 function setUser(u) { user = u; renderUser(); }
@@ -187,6 +196,7 @@ function renderUser() {
   $('#userNav').classList.toggle('hidden', !on);
   $('#logoutBtn').classList.toggle('hidden', !on);
   $('#meCard').classList.toggle('hidden', !on);
+  $('#helloText').classList.toggle('hidden', !on);
   $$('.guest-only').forEach(el => el.classList.toggle('hidden', on));
   if (!on) return;
   const first = user.full_name.split(' ')[0];
@@ -223,6 +233,30 @@ async function loadReviews() {
   } catch { $('#reviewList').innerHTML = ''; }
 }
 
+// ---------------------------------------------------------------- today's sale corner (real products)
+async function getProducts() {
+  if (!products) {
+    try { products = (await (await fetch('api/products.php')).json()).products || []; } catch { products = []; }
+  }
+  return products;
+}
+async function loadDeals() {
+  const list = (await getProducts()).filter(p => p.on_sale).sort((a, b) => b.discount - a.discount || a.days_left - b.days_left).slice(0, 8);
+  const light = hex => { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16 & 255) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+  $('#deals').innerHTML = list.length ? list.map(p => `
+    <article class="deal">
+      <div class="deal-art" style="background:linear-gradient(160deg, ${esc(p.color)}33, ${esc(p.color)}11)">
+        <span class="pack ${esc(p.shape)}" style="background:${esc(p.color)};color:${light(p.color) ? '#0f1b2d' : '#fff'}">${esc(p.brand || p.category)}</span>
+        <span class="badge">-${p.discount}%</span>
+      </div>
+      <div class="deal-body">
+        <b>${esc(`${p.brand ? p.brand + ' ' : ''}${p.name}`)}</b>
+        <small>${esc(p.category)}</small>
+        <div class="prices"><strong>${money(p.final_price)}</strong><s>${money(p.price)}</s></div>
+      </div>
+    </article>`).join('') : `<p class="deal-empty">${esc(t('sale_none'))}</p>`;
+}
+
 // ---------------------------------------------------------------- product search
 let searchT;
 $('#search').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(runSearch, 180); });
@@ -231,9 +265,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.search')) $('#
 async function runSearch() {
   const q = $('#search').value.trim().toLowerCase(), box = $('#searchResults');
   if (!q) { box.classList.add('hidden'); return; }
-  if (!products) {
-    try { products = (await (await fetch('api/products.php')).json()).products || []; } catch { products = []; }
-  }
+  await getProducts();
   const hits = products.filter(p => `${p.brand || ''} ${p.name} ${p.category}`.toLowerCase().includes(q)).slice(0, 8);
   box.innerHTML = hits.length ? hits.map(p => `
     <div class="sr-item">
@@ -462,3 +494,4 @@ refreshUser().then(() => {
   if (q.get('panel') && user) openPanel(q.get('panel'));
 }).catch(() => {});
 loadReviews();
+loadDeals();
