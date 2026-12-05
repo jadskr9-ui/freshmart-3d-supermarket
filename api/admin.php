@@ -218,6 +218,8 @@ case 'delete_product':
     json_out(['ok' => true]);
 
 case 'orders':
+    require_once __DIR__ . '/../includes/account.php';
+    auto_track($pdo);                  // the tracking moves by itself – staff can still change a status by hand
     $orders = $pdo->query('SELECT o.*, c.card_number FROM orders o LEFT JOIN customers c ON c.id = o.customer_id
                            ORDER BY o.created_at DESC LIMIT 200')->fetchAll();
     $items  = $pdo->prepare('SELECT name, qty, returned_qty, unit_price, on_sale FROM order_items WHERE order_id=?');

@@ -258,6 +258,42 @@ async function loadDeals() {
     </article>`).join('') : `<p class="deal-empty">${esc(t('sale_none'))}</p>`;
 }
 
+// ---------------------------------------------------------------- products around the logo
+/** A small package in the product's own shape and colour (or the admin's photo of it). */
+function packSvg(p) {
+  const c = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#3b82f6';
+  const n = parseInt(c.slice(1), 16), light = ((n >> 16 & 255) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000 > 165;
+  const edge = light ? '#9fb3cc' : 'rgba(0,0,0,.25)', band = light ? '#1d6fd8' : '#ffffff';
+  const shapes = {
+    bottle: `<path d="M27 6h10v7c0 3 6 5 6 11v32a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4V24c0-6 6-8 6-11z" fill="${c}" stroke="${edge}" stroke-width="1.5"/>
+             <rect x="26" y="2" width="12" height="6" rx="2" fill="#f5891f"/><rect x="21" y="32" width="22" height="13" fill="${band}" opacity=".85"/>`,
+    can:    `<rect x="16" y="12" width="32" height="44" rx="6" fill="${c}" stroke="${edge}" stroke-width="1.5"/>
+             <ellipse cx="32" cy="13" rx="16" ry="4" fill="#d5dbe3" stroke="${edge}"/><rect x="16" y="28" width="32" height="12" fill="${band}" opacity=".85"/>`,
+    bag:    `<path d="M15 10h34l-2 6c3 10 3 26 0 36l2 6H15l2-6c-3-10-3-26 0-36z" fill="${c}" stroke="${edge}" stroke-width="1.5"/>
+             <path d="M15 10h34M15 58h34" stroke="${edge}" stroke-width="3" stroke-dasharray="2 2"/><ellipse cx="32" cy="34" rx="11" ry="8" fill="${band}" opacity=".85"/>`,
+    box:    `<rect x="14" y="10" width="36" height="46" rx="3" fill="${c}" stroke="${edge}" stroke-width="1.5"/>
+             <path d="M14 18h36" stroke="${edge}"/><rect x="18" y="26" width="28" height="16" rx="2" fill="${band}" opacity=".85"/>`,
+  };
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${shapes[p.shape] || shapes.box}</svg>`;
+}
+async function loadOrbit() {
+  const all = await getProducts();
+  if (!all.length) return;
+  // one product from each section, the biggest discount first so the sale items show
+  const bySection = {};
+  for (const p of [...all].sort((a, b) => (b.discount || 0) - (a.discount || 0))) bySection[p.category] ||= p;
+  const pick = Object.values(bySection).slice(0, 6);
+  while (pick.length < 6) pick.push(all[pick.length % all.length]);
+  document.querySelectorAll('.orbit-items .oi').forEach((tile, i) => {
+    const p = pick[i];
+    const name = `${p.brand ? p.brand + ' ' : ''}${p.name}`;
+    tile.title = `${name} · ${money(p.final_price)}${p.on_sale ? ` (-${p.discount}%)` : ''}`;
+    tile.classList.add('prod');
+    tile.innerHTML = `<span class="oi-card">${p.image ? `<img src="${esc(p.image)}" alt="">` : packSvg(p)}`
+      + (p.on_sale ? `<span class="oi-sale">-${p.discount}%</span>` : '') + '</span>';
+  });
+}
+
 // ---------------------------------------------------------------- product search
 let searchT;
 $('#search').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(runSearch, 180); });
@@ -290,8 +326,19 @@ function closeDrawer() {
   drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true');
   $('#drawerBg').classList.add('hidden'); currentPanel = null;
 }
+// while "Order history" is open and an order is on its way, it refreshes by itself every 20 seconds
+let liveTimer = null;
+function liveOrders() {
+  clearInterval(liveTimer);
+  liveTimer = setInterval(async () => {
+    if (currentPanel !== 'orders' || !orders.some(o => !['delivered', 'cancelled'].includes(o.status))) return;
+    const scroll = $('#drawerBody').scrollTop;
+    try { await renderOrders($('#drawerBody')); $('#drawerBody').scrollTop = scroll; } catch {}
+  }, 20000);
+}
 async function openPanel(name) {
   currentPanel = name;
+  liveOrders();
   drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
   $('#drawerBg').classList.remove('hidden');
   $$('.drawer-tabs [data-panel]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.panel === name)));
@@ -350,16 +397,19 @@ const TRACK = [
 ];
 const STEP_OF = { pending: 0, paid: 0, packed: 1, on_the_way: 2, delivered: 3 };
 const time = s => s ? new Date(String(s).replace(' ', 'T')).toLocaleString(getLang() === 'ar' ? 'ar-LB' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+let autoTrack = { packed: 2, on_the_way: 5, delivered: 15 };
+const plusMin = (s, m) => new Date(Date.parse(String(s).replace(' ', 'T')) + m * 60000);
 function tracking(o) {
   if (o.status === 'cancelled') return `<p class="track-cancel">✕ ${esc(t('track_cancelled'))}</p>`;
   const cur = STEP_OF[o.status] ?? 0, log = o.tracking || {};
+  const eta = k => autoTrack[k] ? '~' + plusMin(o.created_at, autoTrack[k]).toLocaleTimeString(getLang() === 'ar' ? 'ar-LB' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
   const at = { placed: log.placed || o.created_at, packed: log.packed, on_the_way: log.on_the_way, delivered: log.delivered };
   return `
     <div class="track" role="list" aria-label="${esc(t('track_title'))}">
       ${TRACK.map((s, i) => `
         <div class="tstep ${i < cur ? 'done' : i === cur ? (cur === 3 ? 'done' : 'now') : ''}" role="listitem" ${i === cur ? 'aria-current="step"' : ''}>
           <span class="tdot"><svg viewBox="0 0 24 24" aria-hidden="true">${i < cur || (i === cur && cur === 3) ? '<path d="M5 12l5 5 9-10"/>' : s.ico}</svg></span>
-          <span class="tlbl"><b>${esc(t('track_' + s.key))}</b><small>${i <= cur && at[s.key] ? esc(time(at[s.key])) : esc(t('track_' + s.key + '_d'))}</small></span>
+          <span class="tlbl"><b>${esc(t('track_' + s.key))}</b><small>${i <= cur && at[s.key] ? esc(time(at[s.key])) : esc(t('track_' + s.key + '_d')) + (eta(s.key) ? `<br><i>${esc(eta(s.key))}</i>` : '')}</small></span>
         </div>`).join('')}
     </div>
     <p class="track-now">${esc(t('track_step', { n: cur + 1 }))} · <b>${esc(t('track_' + TRACK[cur].key + '_now'))}</b></p>`;
@@ -367,6 +417,7 @@ function tracking(o) {
 async function renderOrders(body) {
   const d = await api('orders');
   orders = d.orders;
+  if (d.auto_track) autoTrack = d.auto_track;
   if (!orders.length) { body.innerHTML = `<p class="empty">${esc(t('no_orders'))}</p><a class="btn primary" href="store.html">${esc(t('enter_store'))}</a>`; return; }
   body.innerHTML = `<p class="small">${esc(t('return_days', { d: d.return_days }))}</p>` + orders.map(o => {
     const left = o.items.reduce((n, i) => n + i.qty - i.returned_qty, 0);
@@ -507,3 +558,4 @@ refreshUser().then(() => {
 }).catch(() => {});
 loadReviews();
 loadDeals();
+loadOrbit();

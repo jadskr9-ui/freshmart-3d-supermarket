@@ -195,6 +195,25 @@
              building: c.building || null, lat: c.lat ?? null, lng: c.lng ?? null, wallet: r2(c.wallet_balance || 0),
              orders: db.orders.filter(o => o.customer_id === id && o.status !== 'cancelled').length };
   }
+  // AUTOMATIC ORDER TRACKING (same minutes as includes/account.php)
+  const AUTO_TRACK = { packed: 2, on_the_way: 5, delivered: 15 };
+  const RANK = { pending: 0, paid: 0, packed: 1, on_the_way: 2, delivered: 3 };
+  const plusMin = (s, m) => { const d = new Date(Date.parse(s.replace(' ', 'T')) + m * 60000);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  function autoTrack(cid = null) {
+    for (const o of db.orders) {
+      if (!(o.status in RANK) || o.status === 'delivered' || (cid && o.customer_id !== cid)) continue;
+      const age = (Date.now() - Date.parse(o.created_at.replace(' ', 'T'))) / 60000;
+      let target = null;
+      for (const [step, min] of Object.entries(AUTO_TRACK)) if (age >= min) target = step;
+      if (!target || RANK[target] <= RANK[o.status]) continue;
+      for (const [step, min] of Object.entries(AUTO_TRACK)) {
+        if (RANK[step] <= RANK[o.status] || RANK[step] > RANK[target]) continue;
+        if (!db.order_status_log.some(l => l.order_id === o.id && l.status === step)) insert('order_status_log', { order_id: o.id, status: step, created_at: plusMin(o.created_at, min) });
+      }
+      o.status = target;
+    }
+  }
   function walletMove(cid, amount, type, note, orderId = null) {
     const c = byId('customers', cid), after = r2((c.wallet_balance || 0) + r2(amount));
     if (after < -0.001) fail('Not enough money in your wallet.', 409);
@@ -398,12 +417,13 @@
           return { ok: true, user: profileOf(c.id) };
         }
         case 'orders': { const id = needCustomer();
+          autoTrack(id);
           const orders = db.orders.filter(o => o.customer_id === id).sort((x, y) => y.id - x.id).slice(0, 50).map(o => ({ ...o,
             items: db.order_items.filter(i => i.order_id === o.id).map(i => ({ id: i.id, name: i.name, qty: i.qty, returned_qty: i.returned_qty || 0, unit_price: i.unit_price, on_sale: i.on_sale })),
             can_return: o.status !== 'cancelled' && Date.parse(o.created_at.replace(' ', 'T')) > Date.now() - RETURN_DAYS * 86400000,
             reviewed: db.reviews.some(r => r.order_id === o.id),
             tracking: Object.fromEntries([...db.order_status_log].filter(l => l.order_id === o.id).reverse().map(l => [l.status, l.created_at])) }));
-          return { orders, return_days: RETURN_DAYS }; }
+          return { orders, return_days: RETURN_DAYS, auto_track: AUTO_TRACK }; }
         case 'return_items': { const id = needCustomer();
           const o = db.orders.find(o => o.id === +b.order_id && o.customer_id === id);
           if (!o) fail('Order not found.', 409);
@@ -627,7 +647,7 @@
             .map(m => ({ ...m, name: (byId('products', m.product_id) || {}).name || '?', username: m.admin_id ? 'admin' : null }));
         }
         case 'delete_product': db.products = db.products.filter(p => p.id !== +b.id); db.stock_movements = db.stock_movements.filter(m => m.product_id !== +b.id); return { ok: true };
-        case 'orders': return [...db.orders].sort((x, y) => y.id - x.id).slice(0, 200).map(o => ({ ...o,
+        case 'orders': autoTrack(); return [...db.orders].sort((x, y) => y.id - x.id).slice(0, 200).map(o => ({ ...o,
           card_number: o.customer_id ? (byId('customers', o.customer_id) || {}).card_number : null,
           items: db.order_items.filter(i => i.order_id === o.id) }));
         case 'order_status': if (!['pending', 'paid', 'packed', 'on_the_way', 'delivered', 'cancelled'].includes(b.status)) fail('Bad status');

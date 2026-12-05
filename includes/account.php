@@ -12,6 +12,31 @@ const SECURITY_QUESTIONS = [
     'mother_name'  => "What is your mother's first name?",
 ];
 
+// AUTOMATIC ORDER TRACKING: minutes after the order when each step happens by itself
+const AUTO_TRACK = ['packed' => 2, 'on_the_way' => 5, 'delivered' => 15];
+
+/** Moves open orders forward in time (placed -> packed -> on the way -> delivered) and writes each step's time. */
+function auto_track(PDO $pdo, ?int $customerId = null): void {
+    $rank = ['pending' => 0, 'paid' => 0, 'packed' => 1, 'on_the_way' => 2, 'delivered' => 3];
+    $sql = "SELECT id, status, created_at, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age FROM orders
+            WHERE status IN ('pending','paid','packed','on_the_way')" . ($customerId ? ' AND customer_id = ?' : '');
+    $st = $pdo->prepare($sql);
+    $st->execute($customerId ? [$customerId] : []);
+    $log = $pdo->prepare('INSERT INTO order_status_log (order_id, status, created_at) VALUES (?, ?, ? + INTERVAL ? MINUTE)');
+    $has = $pdo->prepare('SELECT COUNT(*) FROM order_status_log WHERE order_id = ? AND status = ?');
+    foreach ($st->fetchAll() as $o) {
+        $target = null;
+        foreach (AUTO_TRACK as $step => $min) if ($o['age'] >= $min * 60) $target = $step;
+        if (!$target || $rank[$target] <= $rank[$o['status']]) continue;
+        foreach (AUTO_TRACK as $step => $min) {
+            if ($rank[$step] <= $rank[$o['status']] || $rank[$step] > $rank[$target]) continue;
+            $has->execute([$o['id'], $step]);
+            if (!$has->fetchColumn()) $log->execute([$o['id'], $step, $o['created_at'], $min]);
+        }
+        $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute([$target, $o['id']]);
+    }
+}
+
 function digits(string $s): string { return preg_replace('/\D/', '', $s); }
 
 /** Same phone? (also accepts it with or without the 961 country code) */

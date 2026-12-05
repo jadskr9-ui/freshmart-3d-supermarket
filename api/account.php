@@ -117,6 +117,7 @@ case 'forgot_reset':
 // ---------------------------------------------------------------- order history + returns
 case 'orders':
     $id = require_customer();
+    auto_track($pdo, $id);
     $st = $pdo->prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 50');
     $st->execute([$id]);
     $orders = $st->fetchAll();
@@ -132,7 +133,7 @@ case 'orders':
         $log->execute([$o['id']]);
         $o['tracking'] = $log->fetchAll(PDO::FETCH_KEY_PAIR);      // status => first time
     }
-    json_out(['orders' => $orders, 'return_days' => RETURN_DAYS]);
+    json_out(['orders' => $orders, 'return_days' => RETURN_DAYS, 'auto_track' => AUTO_TRACK]);
 
 case 'return_items':
     $id = require_customer();
