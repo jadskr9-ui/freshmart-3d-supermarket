@@ -42,7 +42,7 @@ case 'signup':
     $lng = is_numeric($in['lng'] ?? null) ? round((float)$in['lng'], 6) : null;
 
     $old = find_customer_by_phone($pdo, $phone);
-    if ($old && $old['password_hash']) json_out(['error' => 'This phone number already has an account. Log in instead.', 'field' => 'phone'], 409);
+    if ($old && $old['password_hash']) json_out(['error' => 'This number is already in use. Log in?', 'field' => 'phone', 'code' => 'phone_taken'], 409);
 
     $pdo->beginTransaction();
     $fields = [$name, $phone, $phone2 ?: null, $email ?: null, $area, $street, $building, $lat, $lng,
@@ -63,6 +63,11 @@ case 'signup':
     $pdo->commit();
     // the account is created, but you log in yourself afterwards
     json_out(['ok' => true, 'claimed' => (bool)$old, 'phone' => $phone]);
+
+// ---------------------------------------------------------------- is this phone number free? (checked while typing)
+case 'phone_check':
+    $c = strlen(digits($s('phone', 30))) >= 7 ? find_customer_by_phone($pdo, $s('phone', 30)) : null;
+    json_out(['taken' => (bool)($c && $c['password_hash'])]);
 
 // ---------------------------------------------------------------- login (name or phone + password)
 case 'login':

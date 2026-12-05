@@ -17,7 +17,7 @@ async function api(action, body) {
     method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({ error: 'Server error' }));
-  if (!res.ok) { const e = new Error(tServer(data.error || t('error'))); e.field = data.field; e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error(tServer(data.error || t('error'))); e.field = data.field; e.code = data.code; e.status = res.status; throw e; }
   return data;
 }
 
@@ -120,11 +120,31 @@ $('#locBtn').addEventListener('click', () => {
   }, () => { msg.textContent = t('location_fail'); }, { enableHighAccuracy: true, timeout: 10000 });
 });
 
+// one account per phone number: check it as soon as you leave the field
+const phoneInput = $('#signupForm').elements.phone;
+function showPhoneTaken(on) {
+  $('#phoneTaken').classList.toggle('hidden', !on);
+  if (on) phoneInput.setAttribute('aria-invalid', 'true'); else phoneInput.removeAttribute('aria-invalid');
+}
+phoneInput.addEventListener('blur', async () => {
+  if (phoneInput.value.replace(/\D/g, '').length < 7) { showPhoneTaken(false); return; }
+  try { showPhoneTaken((await api('phone_check', { phone: phoneInput.value })).taken); } catch {}
+});
+phoneInput.addEventListener('input', () => showPhoneTaken(false));
+$('#phoneLogin').addEventListener('click', () => {
+  const phone = phoneInput.value;
+  openModal('loginModal');
+  $('#loginForm').elements.login.value = phone;
+  setTimeout(() => $('#loginForm').elements.password.focus(), 60);
+});
+
 $('#signupForm').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
   submitting(f, async () => {
-    const d = await api('signup', Object.fromEntries(new FormData(f)));
+    let d;
+    try { d = await api('signup', Object.fromEntries(new FormData(f))); }
+    catch (err) { if (err.code === 'phone_taken') { showPhoneTaken(true); phoneInput.focus(); } throw err; }
     f.reset(); $('#locMsg').textContent = '';
     // the account is ready: now log in with it
     openModal('loginModal', (d.claimed ? t('claimed') + ' ' : '') + t('account_created'));

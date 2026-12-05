@@ -8,6 +8,7 @@
   const T = {
     en: {
       account_created: 'Your account is ready – log in now.',
+      phone_taken: 'This number is already in use.', login_q: 'Log in?',
       track_title: 'Order tracking', track_step: 'Step {n} of 4', track_cancelled: 'This order was cancelled.',
       track_placed: 'Order placed', track_placed_d: 'We got your order', track_placed_now: 'We are preparing your order',
       track_packed: 'Packed', track_packed_d: 'Your bags are packed', track_packed_now: 'Your order is packed',
@@ -86,6 +87,7 @@
     },
     ar: {
       account_created: 'حسابك جاهز – سجّل الدخول الآن.',
+      phone_taken: 'هذا الرقم مستخدم بالفعل.', login_q: 'تسجيل الدخول؟',
       track_title: 'تتبّع الطلب', track_step: 'الخطوة {n} من 4', track_cancelled: 'تم إلغاء هذا الطلب.',
       track_placed: 'تم الطلب', track_placed_d: 'استلمنا طلبك', track_placed_now: 'نحضّر طلبك',
       track_packed: 'تم التغليف', track_packed_d: 'تم تجهيز الأكياس', track_packed_now: 'طلبك مغلّف وجاهز',
@@ -163,6 +165,7 @@
     'The two passwords are not the same.': 'كلمتا المرور غير متطابقتين.',
     'Choose a security question and write the answer.': 'اختر سؤال الأمان واكتب الجواب.',
     'This phone number already has an account. Log in instead.': 'هذا الرقم لديه حساب بالفعل. سجّل الدخول.',
+    'This number is already in use. Log in?': 'هذا الرقم مستخدم بالفعل. تسجيل الدخول؟',
     'Too many wrong tries. Wait 5 minutes and try again.': 'محاولات خاطئة كثيرة. انتظر 5 دقائق ثم حاول مجددًا.',
     'Enter your name or phone and your password.': 'أدخل اسمك أو رقم هاتفك وكلمة المرور.',
     'More than one account has this name. Log in with your phone number.': 'هناك أكثر من حساب بهذا الاسم. سجّل الدخول برقم هاتفك.',

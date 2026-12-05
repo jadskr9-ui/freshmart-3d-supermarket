@@ -376,7 +376,7 @@
           checkPassword(b.password, b.password2);
           if (!SECURITY_QUESTIONS[q] || answer.length < 2) fail('Choose a security question and write the answer.', 422, 'answer');
           const old = db.customers.find(c => samePhone(c.phone, phone));
-          if (old && old.password_hash) fail('This phone number already has an account. Log in instead.', 409, 'phone');
+          if (old && old.password_hash) { const e = new ApiError('This number is already in use. Log in?', 409, 'phone'); e.code2 = 'phone_taken'; throw e; }
           const fields = { full_name: name, phone, phone2: phone2 || null, email: email || null, area, street, building,
             lat: isFinite(+b.lat) && b.lat !== null && b.lat !== '' ? +(+b.lat).toFixed(6) : null,
             lng: isFinite(+b.lng) && b.lng !== null && b.lng !== '' ? +(+b.lng).toFixed(6) : null,
@@ -390,6 +390,8 @@
           }
           return { ok: true, claimed: !!old, phone };         // you log in yourself afterwards
         }
+        case 'phone_check': { const c = digits(b.phone).length >= 7 ? db.customers.find(c => samePhone(c.phone, b.phone)) : null;
+          return { taken: !!(c && c.password_hash) }; }
         case 'login': {
           if (fails('fm_login_fails').length >= LOGIN_MAX_FAIL) fail('Too many wrong tries. Wait 5 minutes and try again.', 429);
           const who = s('login', 100), pass = String(b.password || '');
@@ -692,7 +694,7 @@
       save();
     } catch (e) {
       status = e.code || 500;
-      data = { error: e.message || 'Error', ...(e.field ? { field: e.field } : {}) };
+      data = { error: e.message || 'Error', ...(e.field ? { field: e.field } : {}), ...(e.code2 ? { code: e.code2 } : {}) };
     }
     return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
   };
