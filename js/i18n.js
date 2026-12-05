@@ -8,7 +8,7 @@
   const T = {
     en: {
       account_created: 'Your account is ready – log in now.',
-      phone_taken: 'This number is already in use.', login_q: 'Log in?',
+      phone_taken: 'This number is already in use.', login_q: 'Log in?', staff_login: 'Staff login',
       track_title: 'Order tracking', track_step: 'Step {n} of 4', track_cancelled: 'This order was cancelled.',
       track_placed: 'Order placed', track_placed_d: 'We got your order', track_placed_now: 'We are preparing your order',
       track_packed: 'Packed', track_packed_d: 'Your bags are packed', track_packed_now: 'Your order is packed',
@@ -87,7 +87,7 @@
     },
     ar: {
       account_created: 'حسابك جاهز – سجّل الدخول الآن.',
-      phone_taken: 'هذا الرقم مستخدم بالفعل.', login_q: 'تسجيل الدخول؟',
+      phone_taken: 'هذا الرقم مستخدم بالفعل.', login_q: 'تسجيل الدخول؟', staff_login: 'دخول الموظفين',
       track_title: 'تتبّع الطلب', track_step: 'الخطوة {n} من 4', track_cancelled: 'تم إلغاء هذا الطلب.',
       track_placed: 'تم الطلب', track_placed_d: 'استلمنا طلبك', track_placed_now: 'نحضّر طلبك',
       track_packed: 'تم التغليف', track_packed_d: 'تم تجهيز الأكياس', track_packed_now: 'طلبك مغلّف وجاهز',

@@ -1,5 +1,5 @@
 import { logout } from './faceid.js';
-import { loadFaceModels, startCamera, stopCamera, scanFace, registerFace } from './faceid.js';
+import { loadFaceModels, startCamera, stopCamera, scanFace, registerFace, pinLogin, faceLogin, authStatus, cameraSupported } from './faceid.js';
 
 const $ = s => document.querySelector(s);
 const money = v => '$' + Number(v).toFixed(2);
@@ -21,7 +21,61 @@ async function api(action, body) {
 function showDenied() {
   $('#panel').classList.add('hidden');
   $('#denied').classList.remove('hidden');
+  setTimeout(() => $('#staffPin').focus(), 50);
+  authStatus().then(s => {                     // Face ID only if a face was registered and the camera can be used
+    $('#staffFaceBtn').classList.toggle('hidden', !s.has_face || !cameraSupported());
+    document.querySelector('.staff-or').classList.toggle('hidden', !s.has_face || !cameraSupported());
+  }).catch(() => {});
 }
+
+// ---------- staff login (PIN keypad or Face ID) ----------
+const pinInput = $('#staffPin');
+const drawDots = () => {                       // one dot per digit typed (at least 4 shown)
+  const n = pinInput.value.length;
+  $('#staffDots').innerHTML = Array.from({ length: Math.max(4, n) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+};
+pinInput.addEventListener('input', () => { pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 12); $('#staffError').textContent = ''; drawDots(); });
+$('#staffKeys').addEventListener('click', e => {
+  const k = e.target.closest('[data-k]')?.dataset.k;
+  if (!k) return;
+  pinInput.value = k === 'del' ? pinInput.value.slice(0, -1) : (pinInput.value + k).slice(0, 12);
+  $('#staffError').textContent = ''; drawDots();
+});
+drawDots();
+async function staffIn(promise) {
+  try {
+    await promise;
+    stopCamera($('#staffVideo'));
+    $('#denied').classList.add('hidden');
+    start();                                     // open the panel
+  } catch (err) {
+    $('#staffError').textContent = err.message;
+    $('.staff-card').classList.remove('shake'); void $('.staff-card').offsetWidth; $('.staff-card').classList.add('shake');
+    pinInput.value = ''; drawDots();
+  }
+}
+$('#staffPinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (pinInput.value.length < 4) { $('#staffError').textContent = 'Enter your PIN (at least 4 digits).'; return; }
+  staffIn(pinLogin(pinInput.value));
+});
+$('#staffFaceBtn').addEventListener('click', async () => {
+  $('#staffCam').classList.remove('hidden'); $('#staffFaceBtn').classList.add('hidden');
+  const msg = $('#staffFaceMsg');
+  try {
+    msg.textContent = 'Starting the camera…';
+    await startCamera($('#staffVideo'));
+    msg.textContent = 'Loading Face ID…';
+    await loadFaceModels();
+    const d = await scanFace($('#staffVideo'), { onProgress: (p, m) => { msg.textContent = m; } });
+    msg.textContent = 'Checking…';
+    await staffIn(faceLogin(d));
+  } catch (err) { msg.textContent = err.message; }
+});
+$('#staffFaceStop').addEventListener('click', () => {
+  stopCamera($('#staffVideo'));
+  $('#staffCam').classList.add('hidden'); $('#staffFaceBtn').classList.remove('hidden');
+});
 
 function toast(msg) {
   const t = $('#toast');
@@ -562,7 +616,7 @@ $('#newSection').addEventListener('submit', async e => {
 $('#logoutBtn').addEventListener('click', async () => { await logout(); location.href = 'store.html'; });
 
 // start: only logged-in staff see the panel
-(async () => {
+async function start() {
   let info;
   try { info = await api('info'); } catch { showDenied(); return; }
   window.SALE_RULES = info.sale_rules;
@@ -573,4 +627,5 @@ $('#logoutBtn').addEventListener('click', async () => { await logout(); location
     `<b>${info.points_per_dollar_off} points = $1</b> off. New cards get ${info.welcome_points} points.`;
   $('#panel').classList.remove('hidden');
   loadStats();
-})();
+}
+start();

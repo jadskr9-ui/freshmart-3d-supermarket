@@ -7,17 +7,40 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261205j">
-  <link rel="stylesheet" href="css/admin.css?v=20261205j">
-  <link rel="stylesheet" href="css/theme.css?v=20261205j">
+  <link rel="stylesheet" href="css/style.css?v=20261205l">
+  <link rel="stylesheet" href="css/admin.css?v=20261205l">
+  <link rel="stylesheet" href="css/theme.css?v=20261205l">
 </head>
 <body class="admin">
+  <!-- Staff login: PIN or Face ID, directly here (no customer account needed) -->
   <div class="denied hidden" id="denied">
-    <div class="denied-card">
-      <div style="font-size:64px">🔒</div>
-      <h1>Staff only</h1>
-      <p>The admin panel opens only through the staff door inside the store, with Face ID (or the staff PIN).</p>
-      <a class="btn big" href="store.html">Go to the store</a>
+    <div class="staff-card">
+      <img class="staff-logo" src="img/logo.png?v=20261205l" alt="J&amp;A Supermarket">
+      <h1>Staff login</h1>
+      <p class="staff-sub">Admin panel – J&amp;A Supermarket</p>
+
+      <form id="staffPinForm" autocomplete="off">
+        <label for="staffPin" class="staff-label">Staff PIN</label>
+        <div class="staff-dots" id="staffDots" aria-hidden="true"></div>
+        <input id="staffPin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" aria-describedby="staffError">
+        <div class="keypad" id="staffKeys">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+          <button type="button" data-k="del" aria-label="Delete">⌫</button><button type="button" data-k="0">0</button>
+          <button type="submit" class="ok" aria-label="Log in">✓</button>
+        </div>
+        <p class="staff-error" id="staffError" role="alert"></p>
+      </form>
+
+      <div class="staff-or"><span>or</span></div>
+      <button type="button" class="btn big staff-face" id="staffFaceBtn">😀 Log in with Face ID</button>
+      <div class="staff-cam hidden" id="staffCam">
+        <video id="staffVideo" muted playsinline></video>
+        <p id="staffFaceMsg">Starting the camera…</p>
+        <button type="button" class="btn ghost" id="staffFaceStop">Cancel</button>
+      </div>
+      <a class="staff-home" href="index.html">← Back to the home page</a>
     </div>
   </div>
   <div id="panel" class="hidden">
@@ -274,8 +297,8 @@
     </form>
   </div>
   <div id="toast"></div>
-  <script src="js/demo-api.js?v=20261205j"></script>
-  <script type="module" src="js/admin.js?v=20261205j"></script>
+  <script src="js/demo-api.js?v=20261205l"></script>
+  <script type="module" src="js/admin.js?v=20261205l"></script>
   </div>
 </body>
 </html>

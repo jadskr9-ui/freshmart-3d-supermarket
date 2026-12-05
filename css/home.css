@@ -404,3 +404,6 @@ legend { padding: 0 6px; font-weight: 800; }
 .field-msg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .85rem; font-weight: 700; color: var(--bad);
              background: color-mix(in srgb, var(--bad) 8%, transparent); border-radius: 10px; padding: 6px 10px; }
 .field-msg .link-btn { min-height: 32px; padding: 2px 4px; font-size: .85rem; }
+
+.staff-link { color: #c3d3ea; font-weight: 700; }
+.staff-link:hover { color: #fff; }
