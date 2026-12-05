@@ -157,6 +157,8 @@ function migrate(PDO $pdo): void {
     }
     if (!column_exists($pdo, 'order_items', 'returned_qty'))
         $pdo->exec('ALTER TABLE order_items ADD COLUMN returned_qty INT NOT NULL DEFAULT 0');
+    if (!column_exists($pdo, 'orders', 'wallet_topup'))
+        $pdo->exec('ALTER TABLE orders ADD COLUMN wallet_topup DECIMAL(10,2) NOT NULL DEFAULT 0');
     if (!column_exists($pdo, 'orders', 'cash_given')) {
         $pdo->exec('ALTER TABLE orders ADD COLUMN cash_given DECIMAL(10,2) NULL, ADD COLUMN change_to_wallet DECIMAL(10,2) NOT NULL DEFAULT 0');
     }

@@ -178,14 +178,7 @@ case 'wallet':
     $st->execute([$id]);
     json_out(['balance' => profile($pdo, $id)['wallet'], 'history' => $st->fetchAll()]);
 
-case 'topup':
-    $id = require_customer();
-    $amount = round((float)($in['amount'] ?? 0), 2);
-    if ($amount <= 0 || $amount > TOPUP_MAX) json_out(['error' => 'Enter an amount between $1 and $' . TOPUP_MAX . '.'], 422);
-    $pdo->beginTransaction();
-    $balance = wallet_move($pdo, $id, $amount, 'topup', 'Money added to the wallet');
-    $pdo->commit();
-    json_out(['ok' => true, 'wallet' => $balance]);
+// (no "top up" here: money only goes into the wallet at the cashier – change, "add to my card" – or with a return)
 
 // ---------------------------------------------------------------- reviews (only after buying)
 case 'reviews':

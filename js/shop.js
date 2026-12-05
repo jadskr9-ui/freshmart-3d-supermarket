@@ -1268,6 +1268,9 @@ function updateInspect(dt) {
 // ---------------------------------------------------------------------
 let enterT = 0;
 function startEntering() {
+  loadStep(3);
+  document.querySelectorAll('#loadSteps li').forEach(li => { li.classList.add('done'); li.classList.remove('active'); });
+  $('#intro').setAttribute('aria-busy', 'false');
   $('#intro').classList.add('fade');
   setTimeout(() => $('#intro').classList.add('hidden'), 900);
   $('#hud').classList.remove('hidden');
@@ -1636,6 +1639,17 @@ function finishScanScene() {
 // ---------------------------------------------------------------------
 //  Checkout: loyalty card + Cash on delivery / Whish Money
 // ---------------------------------------------------------------------
+// ---- loading screen: 4 real steps with a progress bar
+const LOAD_STEPS = ['Checking your account', 'Stocking the shelves', 'Printing labels & prices', 'Opening the doors'];
+function loadStep(i) {
+  const pct = Math.round((i + 1) / LOAD_STEPS.length * 100);
+  $('#progBar').style.width = pct + '%';
+  document.querySelector('#intro .progress').setAttribute('aria-valuenow', String(pct));
+  document.querySelectorAll('#loadSteps li').forEach((li, k) => { li.classList.toggle('done', k < i); li.classList.toggle('active', k === i); });
+  $('#loadText').textContent = `Step ${i + 1} of ${LOAD_STEPS.length} · ${LOAD_STEPS[i]}`;
+}
+loadStep(0);
+
 let card = null;          // the customer's J&A card = their account
 let account = null;       // the logged-in customer (from api/account.php)
 
@@ -1647,6 +1661,8 @@ async function checkAccount() {
   account = d.user;
   card = account;
   showAccount();
+  $('#introHello').textContent = account ? `Welcome, ${account.full_name.split(' ')[0]}! Your store is almost ready…` : 'Welcome, staff member…';
+  loadStep(1);
 }
 function showAccount() {
   $('#custBar').classList.toggle('hidden', !account);
@@ -1690,16 +1706,24 @@ function openCheckout() {
 
 /** Cash: how much you give -> the change for the wallet.  Wallet: is there enough money? */
 function updatePayBox() {
-  const f = $('#payForm'), pay = f.elements.payment.value, { total } = pointsMath();
+  const f = $('#payForm'), pay = f.elements.payment.value, { total: goods } = pointsMath();
+  const add = pay === 'wallet' ? 0 : Math.max(0, Math.min(500, parseFloat(f.elements.wallet_add.value) || 0));
+  const total = Math.round((goods + add) * 100) / 100;              // what you pay now
+  $('#topupBox').classList.toggle('hidden', pay === 'wallet');
+  $('#toPay').textContent = money(pay === 'wallet' ? goods : total);
+  $('#toPayRow').querySelector('span').textContent = add > 0 ? `To pay now (${money(goods)} + ${money(add)} for your card)` : 'To pay now';
+  $('#whishAmt').textContent = money(total);
+  $('#topupMsg').innerHTML = add > 0 ? `👍 The cashier adds <b>${money(add)}</b> to your J&amp;A card. Wallet after: <b>${money((account?.wallet || 0) + add)}</b>`
+    : 'You pay it with this order, and it goes to your wallet for next time.';
   $('#whishBox').classList.toggle('hidden', pay !== 'whish');
   $('#cashBox').classList.toggle('hidden', pay !== 'cod');
   $('#walletBal').textContent = 'Balance ' + money(account?.wallet || 0);
   const wm = $('#walletMsg');
   wm.classList.toggle('hidden', pay !== 'wallet');
   if (pay === 'wallet') {
-    const enough = (account?.wallet || 0) >= total - 0.001;
-    wm.innerHTML = enough ? `👛 ${money(total)} will be paid from your wallet. Left after: <b>${money((account?.wallet || 0) - total)}</b>`
-      : `⚠️ Not enough money in your wallet (${money(account?.wallet || 0)}). Add money on the <a href="index.html?panel=wallet">home page</a>, or choose another way to pay.`;
+    const enough = (account?.wallet || 0) >= goods - 0.001;
+    wm.innerHTML = enough ? `👛 ${money(goods)} will be paid from your wallet. Left after: <b>${money((account?.wallet || 0) - goods)}</b>`
+      : `⚠️ Not enough money in your wallet (${money(account?.wallet || 0)}). Pay in cash or with Whish – you can ask the cashier to add money to your card.`;
     wm.style.color = enough ? '' : '#b91c1c';
   }
   const cash = parseFloat(f.elements.cash_given.value);
@@ -1713,7 +1737,13 @@ function updatePayBox() {
     cm.style.color = '';
   }
 }
-$('#payForm').addEventListener('input', e => { if (e.target.name === 'cash_given') updatePayBox(); });
+$('#payForm').addEventListener('input', e => { if (e.target.name === 'cash_given' || e.target.name === 'wallet_add') updatePayBox(); });
+$('#topupBox').addEventListener('click', e => {
+  const b = e.target.closest('[data-add]'); if (!b) return;
+  const inp = $('#payForm').elements.wallet_add;
+  inp.value = Math.min(500, (parseFloat(inp.value) || 0) + +b.dataset.add);
+  updatePayBox();
+});
 
 function pointsMath() {
   const { total: subtotal, saved } = cartTotals();
@@ -1747,8 +1777,8 @@ function renderCheckout() {
   $('#grandTotal').textContent = money(m.total);
   $('#earnRow').classList.toggle('hidden', !card);
   $('#earnRow').textContent = card ? `⭐ You will earn ${m.earn} points with this order` : '';
-  $('#whishAmt').textContent = money(m.total);
   $('#whishNum').textContent = WHISH_NUMBER;
+  if ($('#payForm').elements.wallet_add) updatePayBox();
 }
 
 // Changed your mind at the cashier (took 2 by mistake, not enough money...): give items back
@@ -1897,9 +1927,10 @@ function showReceipt(order, fd) {
   const how = order.payment === 'wallet'
     ? `Paid from your J&amp;A wallet. Wallet balance now: <b>${money(order.wallet)}</b>.`
     : order.payment === 'cod'
-    ? 'Pay <b>' + money(order.total) + '</b> in cash when your order arrives.'
+    ? 'Pay <b>' + money(order.to_pay ?? order.total) + '</b> in cash when your order arrives.'
       + (order.change > 0 ? `<br>💰 Your change <b>${money(order.change)}</b> was added to your J&amp;A wallet (now ${money(order.wallet)}).` : '')
     : 'Your Whish Money transfer (ref <b>' + esc(fd.whish_ref) + '</b>) will be checked by our staff.';
+  const added = order.wallet_add > 0 ? `<p class="earn">💳 The cashier added <b>${money(order.wallet_add)}</b> to your J&amp;A card · Wallet now <b>${money(order.wallet)}</b></p>` : '';
   const c = order.card;
   $('#receipt').innerHTML = `
     <div class="receipt">
@@ -1908,7 +1939,9 @@ function showReceipt(order, fd) {
       <p>Order <b>#${order.order_id}</b> was placed.</p>
       <table>${rows}
         ${order.points_used ? `<tr><td>Points used (${order.points_used})</td><td>-${money(order.points_discount)}</td></tr>` : ''}
-        <tr><td><b>Total</b></td><td><b>${money(order.total)}</b></td></tr></table>
+        <tr><td><b>Total</b></td><td><b>${money(order.total)}</b></td></tr>
+        ${order.wallet_add > 0 ? `<tr><td>Added to your J&amp;A card</td><td>+${money(order.wallet_add)}</td></tr><tr><td><b>Paid</b></td><td><b>${money(order.to_pay)}</b></td></tr>` : ''}</table>
+      ${added}
       ${order.upgrade ? `<div class="upgrade" style="--tc:${order.upgrade.color}">
           <div class="up-badge">🎉 CARD UPGRADED</div>
           <div class="up-tiers"><span>${esc(order.upgrade.from)}</span> ➜ <b>${esc(order.upgrade.to)}</b></div>
@@ -1926,7 +1959,7 @@ function showReceipt(order, fd) {
     [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.25, 'triangle', 0.1, 0.4 + i * 0.12));
     say(`Congratulations! Your card is now ${order.upgrade.to}!`);
   } else {
-    say('Thank you! Have a nice day!');
+    say(order.wallet_add > 0 ? `Done! I added ${money(order.wallet_add)} to your card. Have a nice day!` : 'Thank you! Have a nice day!');
   }
   $('#doneBtn').addEventListener('click', async () => {
     clearCart();
@@ -2106,6 +2139,7 @@ async function loadProducts() {
   products = data.products;
   for (const p of products) { p.product = p.name; if (p.brand) p.name = `${p.brand} ${p.name}`; }   // "Tannourine Mineral Water 1.5L"
   // labels are drawn with the page fonts and the admin's photos: wait for them (max 2.5 s)
+  if (state === 'intro') loadStep(2);
   await Promise.race([
     Promise.all([document.fonts.load('800 20px Rubik'), document.fonts.load('700 20px "Nunito Sans"'), loadPhotos(products)]),
     new Promise(r => setTimeout(r, 2500)),
@@ -2136,7 +2170,8 @@ fetch('api/loyalty.php?action=rules').then(r => r.json()).then(r => {
 // load the shelves, then the doors open by themselves
 checkAccount().then(loadProducts).then(() => setTimeout(startEntering, 600)).catch(err => {
   $('#loadText').textContent = 'The store is closed';
-  document.querySelector('.loader').classList.add('hidden');
+  document.querySelector('#intro .progress').classList.add('failed');
+  $('#loadHome').classList.remove('hidden');
   $('#loadError').innerHTML = 'Could not load products: ' + esc(err.message)
     + '<br>Start Apache + MySQL in XAMPP, import <b>database/supermarket.sql</b>, and open <b>http://localhost/supermarket/</b>';
 });

@@ -24,7 +24,7 @@
   };
   const KEY = 'fm3d_demo_db_v1';
   const STORE_NAME = 'J&A Supermarket';
-  const RETURN_DAYS = 14, TOPUP_MAX = 1000, LOGIN_MAX_FAIL = 5;
+  const RETURN_DAYS = 14, TOPUP_MAX = 500, LOGIN_MAX_FAIL = 5;
   const SECURITY_QUESTIONS = {
     first_school: 'What was the name of your first school?', pet: 'What was the name of your first pet?',
     city_born: 'In which city were you born?', best_friend: 'What is the name of your childhood best friend?',
@@ -298,19 +298,25 @@
       }
       const total = r2(subtotal - disc);
       earned = Math.floor(total * POINTS_PER_DOLLAR * card.multiplier);
+      // "please add $20 to my card" at the cashier, paid with the order
+      const walletAdd = r2(+b.wallet_add || 0);
+      if (walletAdd < 0 || walletAdd > TOPUP_MAX) fail(`You can add $0 to $${TOPUP_MAX} to your card.`);
+      if (walletAdd > 0 && b.payment === 'wallet') fail('Pay in cash or with Whish to add money to your card.');
+      const toPay = r2(total + walletAdd);
       // cash on delivery: the change goes to the wallet ($100 for $99 -> $1)
       let cash = b.payment === 'cod' && b.cash_given !== undefined && b.cash_given !== null && b.cash_given !== '' ? r2(+b.cash_given) : null, change = 0;
       if (cash !== null) {
-        if (!(cash >= total)) fail(`The cash you give must be at least the total ($${total.toFixed(2)}).`, 409);
-        if (cash > total + 500) fail('That is too much cash for this order.', 409);
-        change = r2(cash - total);
+        if (!(cash >= toPay)) fail(`The cash you give must be at least $${toPay.toFixed(2)}.`, 409);
+        if (cash > toPay + 500) fail('That is too much cash for this order.', 409);
+        change = r2(cash - toPay);
       }
       if (b.payment === 'wallet' && (byId('customers', customerId).wallet_balance || 0) < total - 0.001) fail('Not enough money in your wallet.', 409);
-      const o = insert('orders', { customer_id: card.id, cash_given: cash, change_to_wallet: change, customer_name: name, phone, address, payment_method: b.payment,
+      const o = insert('orders', { customer_id: card.id, cash_given: cash, change_to_wallet: change, wallet_topup: walletAdd, customer_name: name, phone, address, payment_method: b.payment,
         whish_phone: b.payment === 'whish' ? b.whish_phone : null, whish_ref: b.payment === 'whish' ? b.whish_ref : null,
         subtotal, points_used: used, points_discount: disc, points_earned: earned, total, status: b.payment === 'wallet' ? 'paid' : 'pending', created_at: now() });
       let wallet = null;
       if (b.payment === 'wallet') wallet = walletMove(customerId, -total, 'payment', `Paid order #${o.id}`, o.id);
+      if (walletAdd > 0) wallet = walletMove(customerId, walletAdd, 'topup', `Added at the cashier with order #${o.id}`, o.id);
       if (change > 0) wallet = walletMove(customerId, change, 'change', `Change from order #${o.id} (gave $${cash.toFixed(2)})`, o.id);
       for (const [p, qty] of lines) {
         insert('order_items', { order_id: o.id, product_id: p.id, name: `${p.brand || ''} ${p.name}`.trim(), qty, unit_price: p.final_price, on_sale: p.on_sale ? 1 : 0 });
@@ -323,7 +329,7 @@
         byId('customers', card.id).total_spent = r2(byId('customers', card.id).total_spent + total);
       }
       return { ok: true, order_id: o.id, payment: b.payment, subtotal, points_used: used, points_discount: disc, points_earned: earned, total,
-               card: cardInfo(card.id), upgrade, change, wallet: wallet ?? profileOf(customerId).wallet };
+               card: cardInfo(card.id), upgrade, change, wallet_add: walletAdd, to_pay: toPay, wallet: wallet ?? profileOf(customerId).wallet };
     },
 
     // ---------------- customer accounts (same rules as api/account.php) ----------------
@@ -424,9 +430,6 @@
           return { ok: true, refund, wallet }; }
         case 'wallet': { const id = needCustomer();
           return { balance: profileOf(id).wallet, history: db.wallet_transactions.filter(w => w.customer_id === id).sort((x, y) => y.id - x.id).slice(0, 100) }; }
-        case 'topup': { const id = needCustomer(); const amount = r2(+b.amount || 0);
-          if (amount <= 0 || amount > TOPUP_MAX) fail(`Enter an amount between $1 and $${TOPUP_MAX}.`);
-          return { ok: true, wallet: walletMove(id, amount, 'topup', 'Money added to the wallet') }; }
         case 'reviews': {
           const rows = [...db.reviews].sort((x, y) => y.id - x.id).slice(0, 30).map(r => {
             const parts = ((byId('customers', r.customer_id) || {}).full_name || 'Customer').trim().split(/\s+/);

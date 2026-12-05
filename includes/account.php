@@ -2,7 +2,7 @@
 // Customer accounts + wallet helpers (used by api/account.php, api/order.php and api/admin.php)
 
 const RETURN_DAYS    = 14;      // products can be returned this many days after the order
-const TOPUP_MAX      = 1000;    // most $ you can add to the wallet at once
+const TOPUP_MAX      = 500;     // most $ you can ask the cashier to put on your card at once
 const LOGIN_MAX_FAIL = 5;       // wrong passwords allowed per 5 minutes (per browser)
 const SECURITY_QUESTIONS = [
     'first_school' => 'What was the name of your first school?',

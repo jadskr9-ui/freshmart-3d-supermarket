@@ -18,13 +18,27 @@
   <div id="scene"></div>
 
   <!-- ===== Loading screen (fades out, then the doors open by themselves) ===== -->
-  <div id="intro" class="overlay">
+  <div id="intro" class="overlay" aria-busy="true">
+    <div class="intro-bg" aria-hidden="true"><span class="iblob ib1"></span><span class="iblob ib2"></span><span class="ifloor"></span></div>
     <div class="intro-card">
-      <img class="intro-logo" src="img/logo.png" onerror="this.onerror=null;this.src='img/logo.svg'" alt="J&amp;A Supermarket">
-      <h1>J&amp;A <span>Supermarket</span></h1>
-      <p class="tag" id="loadText">Opening the store…</p>
-      <div class="loader"><div></div></div>
+      <div class="intro-portal" aria-hidden="true">
+        <span class="intro-ring r1"></span><span class="intro-ring r2"></span>
+        <span class="intro-disc"><img class="intro-logo" src="img/logo.png" onerror="this.onerror=null;this.src='img/logo.svg'" alt=""></span>
+      </div>
+      <h1 class="intro-title">J<span>&amp;</span>A <small>SUPERMARKET</small></h1>
+      <p class="intro-hello" id="introHello">Getting the store ready for you…</p>
+      <div class="progress" role="progressbar" aria-label="Opening the store" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress-bar" id="progBar"></div>
+      </div>
+      <ol class="steps" id="loadSteps">
+        <li><span class="dot"></span>Checking your account</li>
+        <li><span class="dot"></span>Stocking the shelves</li>
+        <li><span class="dot"></span>Printing labels &amp; prices</li>
+        <li><span class="dot"></span>Opening the doors</li>
+      </ol>
+      <p class="tag" id="loadText" aria-live="polite">Step 1 of 4</p>
       <p id="loadError" class="error"></p>
+      <a href="index.html" class="btn ghost hidden" id="loadHome">← Back to the home page</a>
     </div>
   </div>
 
@@ -139,6 +153,15 @@
               <label class="pay-opt"><input type="radio" name="payment" value="wallet">
                 <span>👛<b>J&amp;A wallet</b><small id="walletBal">Balance $0.00</small></span></label>
             </div>
+            <div class="topup-box" id="topupBox">
+              <label>💳 Add money to my J&amp;A card <small>(optional – tell the cashier the amount)</small>
+                <span class="quick-add">
+                  <button type="button" data-add="5">+$5</button><button type="button" data-add="10">+$10</button>
+                  <button type="button" data-add="20">+$20</button><button type="button" data-add="50">+$50</button>
+                  <input name="wallet_add" type="number" min="0" max="500" step="0.01" inputmode="decimal" placeholder="$0"></span></label>
+              <p class="small" id="topupMsg">You pay it with this order, and it goes to your wallet for next time.</p>
+            </div>
+            <p class="to-pay" id="toPayRow"><span>To pay now</span><b id="toPay">$0.00</b></p>
             <div id="cashBox" class="cash-box">
               <label>How much cash will you give the driver? <small>(optional)</small>
                 <input name="cash_given" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 100"></label>

@@ -408,7 +408,7 @@ $('#returnForm').addEventListener('submit', e => {
 });
 
 // ---- wallet: virtual card only for the store, add money, history
-const WT = { topup: 'wt_topup', payment: 'wt_payment', change: 'wt_change', refund: 'wt_refund', adjust: 'wt_adjust' };
+const WT = { topup: 'wt_cashier', payment: 'wt_payment', change: 'wt_change', refund: 'wt_refund', adjust: 'wt_adjust' };
 async function renderWallet(body) {
   const d = await api('wallet');
   await refreshUser();
@@ -418,16 +418,14 @@ async function renderWallet(body) {
       <div><small>${esc(t('wallet_balance'))}</small><div class="big">${money(d.balance)}</div></div>
       <div class="num">${esc(user.card_number)} · <small>${esc(t('wallet_only'))}</small></div>
     </div>
-    <p class="small">${esc(t('wallet_how'))}</p>
-    <form class="card" id="topupForm" novalidate>
-      <h3>${esc(t('add_money'))}</h3><br>
-      <div class="quick">${[5, 10, 20, 50, 100].map(v => `<button type="button" data-amt="${v}">$${v}</button>`).join('')}</div><br>
-      <div class="topup">
-        <label><span>${esc(t('amount'))}</span><input name="amount" type="number" min="1" max="1000" step="0.01" inputmode="decimal" dir="ltr" placeholder="20.00"></label>
-        <button class="btn orange">${esc(t('add_btn'))}</button>
-      </div>
-      <p class="error" data-error></p>
-    </form>
+    <div class="card how-in">
+      <h3>${esc(t('wallet_in_title'))}</h3>
+      <ul>
+        <li><span class="hi">🧾</span><span><b>${esc(t('wallet_in_change'))}</b><small>${esc(t('wallet_in_change_d'))}</small></span></li>
+        <li><span class="hi">💵</span><span><b>${esc(t('wallet_in_cashier'))}</b><small>${esc(t('wallet_in_cashier_d'))}</small></span></li>
+        <li><span class="hi">↩️</span><span><b>${esc(t('wallet_in_return'))}</b><small>${esc(t('wallet_in_return_d'))}</small></span></li>
+      </ul>
+    </div>
     <h3>${esc(t('wallet_history'))}</h3>
     ${d.history.length ? `<div class="history">${d.history.map(h => `
       <div class="hrow">
@@ -435,18 +433,6 @@ async function renderWallet(body) {
         <span>${esc(h.note || '')}<small>${date(h.created_at)}</small></span>
         <span class="amt ${+h.amount >= 0 ? 'plus' : 'minus'}">${+h.amount >= 0 ? '+' : '−'}${money(Math.abs(h.amount))}</span>
       </div>`).join('')}</div>` : `<p class="empty">${esc(t('wallet_empty'))}</p>`}`;
-  const f = $('#topupForm');
-  f.addEventListener('click', e => { const b = e.target.closest('[data-amt]'); if (b) { f.elements.amount.value = b.dataset.amt; f.elements.amount.focus(); } });
-  f.addEventListener('submit', e => {
-    e.preventDefault();
-    submitting(f, async () => {
-      const amount = +f.elements.amount.value;
-      if (!(amount >= 1 && amount <= 1000)) { const err = new Error(tServer('Enter an amount between $1 and $1000.')); err.field = 'amount'; throw err; }
-      await api('topup', { amount });
-      toast(t('added', { v: money(amount) }));
-      openPanel('wallet');
-    });
-  });
 }
 
 // ---- review: only for orders you bought

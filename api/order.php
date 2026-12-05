@@ -14,6 +14,9 @@ $phone   = trim($in['phone'] ?? '');
 $address = trim($in['address'] ?? '');
 $method  = $in['payment'] ?? '';
 $items   = $in['items'] ?? [];
+$walletAdd = round((float)($in['wallet_add'] ?? 0), 2);     // "please add $20 to my card" at the cashier
+if ($walletAdd < 0 || $walletAdd > TOPUP_MAX) json_out(['error' => 'You can add $0 to $' . TOPUP_MAX . ' to your card.'], 422);
+if ($walletAdd > 0 && $method === 'wallet') json_out(['error' => 'Pay in cash or with Whish to add money to your card.'], 422);
 $cashGiven = isset($in['cash_given']) && $in['cash_given'] !== '' ? round((float)$in['cash_given'], 2) : null;
 $usePts  = !empty($in['use_points']);
 
@@ -71,22 +74,24 @@ try {
 
     // ----- cash on delivery: the change goes to your wallet (you give $100 for $99 -> $1 in the wallet) -----
     $change = 0.0;
+    $toPay = round($total + $walletAdd, 2);           // the goods + the money for your card
     if ($method === 'cod' && $cashGiven !== null) {
-        if ($cashGiven < $total) throw new RuntimeException('The cash you give must be at least the total (' . CURRENCY . number_format($total, 2) . ').');
-        if ($cashGiven > $total + 500) throw new RuntimeException('That is too much cash for this order.');
-        $change = round($cashGiven - $total, 2);
+        if ($cashGiven < $toPay) throw new RuntimeException('The cash you give must be at least ' . CURRENCY . number_format($toPay, 2) . '.');
+        if ($cashGiven > $toPay + 500) throw new RuntimeException('That is too much cash for this order.');
+        $change = round($cashGiven - $toPay, 2);
     } else $cashGiven = null;
 
     $pdo->prepare('INSERT INTO orders (customer_id, customer_name, phone, address, payment_method, whish_phone, whish_ref,
-                                       subtotal, points_used, points_discount, points_earned, total, cash_given, change_to_wallet, status)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                                       subtotal, points_used, points_discount, points_earned, total, cash_given, change_to_wallet, wallet_topup, status)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
         ->execute([$card['id'], $name, $phone, $address, $method, $whishPhone, $whishRef,
-                   $subtotal, $ptsUsed, $ptsDiscount, $ptsEarned, $total, $cashGiven, $change, $method === 'wallet' ? 'paid' : 'pending']);
+                   $subtotal, $ptsUsed, $ptsDiscount, $ptsEarned, $total, $cashGiven, $change, $walletAdd, $method === 'wallet' ? 'paid' : 'pending']);
     $orderId = (int)$pdo->lastInsertId();
 
     // ----- wallet -----
     $wallet = null;
     if ($method === 'wallet') $wallet = wallet_move($pdo, $customerId, -$total, 'payment', "Paid order #$orderId", $orderId);
+    if ($walletAdd > 0)       $wallet = wallet_move($pdo, $customerId, $walletAdd, 'topup', "Added at the cashier with order #$orderId", $orderId);
     if ($change > 0)          $wallet = wallet_move($pdo, $customerId, $change, 'change', "Change from order #$orderId (gave " . CURRENCY . number_format($cashGiven, 2) . ')', $orderId);
 
     $addItem = $pdo->prepare('INSERT INTO order_items (order_id, product_id, name, qty, unit_price, on_sale) VALUES (?,?,?,?,?,?)');
@@ -110,7 +115,7 @@ try {
         'subtotal' => $subtotal, 'points_used' => $ptsUsed, 'points_discount' => $ptsDiscount,
         'points_earned' => $ptsEarned, 'total' => $total,
         'card' => card_info($pdo, $card['id']),
-        'change' => $change, 'wallet' => $wallet ?? profile($pdo, $customerId)['wallet'],
+        'change' => $change, 'wallet_add' => $walletAdd, 'to_pay' => $toPay, 'wallet' => $wallet ?? profile($pdo, $customerId)['wallet'],
         'upgrade' => $upgrade,
     ]);
 } catch (RuntimeException $e) {

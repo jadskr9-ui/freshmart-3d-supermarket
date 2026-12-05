@@ -334,6 +334,7 @@ async function loadOrders() {
         </select>
       </div>
       <div class="meta">📞 ${esc(o.phone)} · 📍 ${esc(o.address)} · ${o.created_at}</div>
+      ${+o.wallet_topup ? `<div class="meta">💳 Customer asked to add <b>${money(o.wallet_topup)}</b> to the J&amp;A card – collect <b>${money(+o.total + +o.wallet_topup)}</b> in total</div>` : ''}
       <div class="meta">${o.payment_method === 'cod' ? '💵 Cash on delivery' + (o.cash_given ? ` · gives ${money(o.cash_given)}, change ${money(o.change_to_wallet)} → wallet` : '')
         : o.payment_method === 'wallet' ? '👛 Paid with the J&A wallet'
         : `📱 Whish Money from ${esc(o.whish_phone)} · ref <b>${esc(o.whish_ref)}</b>`}
