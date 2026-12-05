@@ -146,9 +146,9 @@ tbody tr:hover td, table tr:hover td { background: #fafcfe; }
 #intro .intro-card { position: relative; z-index: 1; width: min(440px, 92vw); padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .intro-portal { position: relative; width: 190px; height: 190px; display: grid; place-items: center; margin-bottom: 6px; }
 .intro-disc { width: 160px; height: 160px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
-              background: radial-gradient(circle at 50% 42%, #f7f7f5 0%, #efefec 60%, #e4e4e0 100%);
-              box-shadow: 0 24px 50px rgba(3, 15, 40, .5), 0 0 0 8px rgba(255, 255, 255, .12); animation: ifloat 4s ease-in-out infinite; }
-#intro .intro-logo { width: 88%; height: 88%; object-fit: contain; mix-blend-mode: multiply; background: none; border-radius: 0; padding: 0; box-shadow: none; margin: 0; max-width: none; }
+              background: radial-gradient(circle at 50% 35%, #ffffff 0%, #ffffff 62%, #eef2f8 100%);
+              box-shadow: 0 24px 50px rgba(3, 15, 40, .5), 0 0 0 8px rgba(255, 255, 255, .14); animation: ifloat 4s ease-in-out infinite; }
+#intro .intro-logo { width: 84%; height: 84%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(11, 42, 92, .18)); background: none; border-radius: 0; padding: 0; box-shadow: none; margin: 0; max-width: none; }
 .intro-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #f5891f; animation: iping 2s ease-out infinite; }
 .intro-ring.r2 { border-color: #ffc24b; animation-delay: 1s; }
 @keyframes ifloat { 50% { transform: translateY(-8px); } }
@@ -182,3 +182,15 @@ tbody tr:hover td, table tr:hover td { background: #fafcfe; }
 .quick-add input { width: 110px; flex: 1 1 90px; margin-top: 0; min-height: 38px; }
 .to-pay { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #0b2a5c; color: #fff; }
 .to-pay b { font: 800 1.3rem "Rubik", sans-serif; color: #ffc24b; }
+
+/* loading screen: bigger on large screens */
+#intro .intro-card { width: min(560px, 92vw); gap: 14px; }
+.intro-portal { width: clamp(190px, 26vh, 280px); height: clamp(190px, 26vh, 280px); }
+.intro-disc { width: 84%; height: 84%; }
+.intro-title { font-size: clamp(2.4rem, 5vh, 3.4rem); }
+.intro-title small { font-size: clamp(.8rem, 1.4vh, 1rem); }
+.intro-hello { font-size: clamp(1rem, 1.9vh, 1.25rem); }
+#intro .progress { height: 12px; }
+.steps li { font-size: clamp(.75rem, 1.4vh, .92rem); }
+.steps .dot { width: 16px; height: 16px; }
+#intro .tag { font-size: clamp(.95rem, 1.7vh, 1.1rem); }
