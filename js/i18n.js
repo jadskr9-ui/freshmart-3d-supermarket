@@ -7,6 +7,13 @@
 (function () {
   const T = {
     en: {
+      account_created: 'Your account is ready – log in now.',
+      track_title: 'Order tracking', track_step: 'Step {n} of 4', track_cancelled: 'This order was cancelled.',
+      track_placed: 'Order placed', track_placed_d: 'We got your order', track_placed_now: 'We are preparing your order',
+      track_packed: 'Packed', track_packed_d: 'Your bags are packed', track_packed_now: 'Your order is packed',
+      track_on_the_way: 'On the way', track_on_the_way_d: 'The driver took the package', track_on_the_way_now: 'The driver took your package',
+      track_delivered: 'Delivered', track_delivered_d: 'At your door', track_delivered_now: 'Delivered – enjoy!',
+      status_packed: 'Packed', status_on_the_way: 'On the way',
       supermarket: 'SUPERMARKET', tap_logo: 'Tap the logo to enter the 3D store', see_more: 'See more',
       f1_t: 'A real 3D store', f2_t: 'Sale corner', f3_t: 'J&A wallet', f4_t: 'Points on every order',
       sale_title: 'Today in the sale corner', sale_sub: 'Close to their expiry date, so they are cheaper – updated every day.',
@@ -78,6 +85,13 @@
       logged_out: 'You are logged out.', error: 'Something went wrong. Try again.',
     },
     ar: {
+      account_created: 'حسابك جاهز – سجّل الدخول الآن.',
+      track_title: 'تتبّع الطلب', track_step: 'الخطوة {n} من 4', track_cancelled: 'تم إلغاء هذا الطلب.',
+      track_placed: 'تم الطلب', track_placed_d: 'استلمنا طلبك', track_placed_now: 'نحضّر طلبك',
+      track_packed: 'تم التغليف', track_packed_d: 'تم تجهيز الأكياس', track_packed_now: 'طلبك مغلّف وجاهز',
+      track_on_the_way: 'في الطريق', track_on_the_way_d: 'السائق استلم الطلب', track_on_the_way_now: 'السائق استلم طلبك',
+      track_delivered: 'تم التوصيل', track_delivered_d: 'عند بابك', track_delivered_now: 'تم التوصيل – بالهناء!',
+      status_packed: 'مغلّف', status_on_the_way: 'في الطريق',
       supermarket: 'سوبرماركت', tap_logo: 'اضغط على الشعار لتدخل المتجر ثلاثي الأبعاد', see_more: 'المزيد',
       f1_t: 'متجر حقيقي ثلاثي الأبعاد', f2_t: 'ركن التخفيضات', f3_t: 'محفظة J&A', f4_t: 'نقاط مع كل طلب',
       sale_title: 'اليوم في ركن التخفيضات', sale_sub: 'منتجات قريبة من انتهاء الصلاحية بسعر أقل – تتجدد كل يوم.',

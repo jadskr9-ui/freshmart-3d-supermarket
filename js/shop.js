@@ -1716,7 +1716,6 @@ function updatePayBox() {
   $('#topupMsg').innerHTML = add > 0 ? `👍 The cashier adds <b>${money(add)}</b> to your J&amp;A card. Wallet after: <b>${money((account?.wallet || 0) + add)}</b>`
     : 'You pay it with this order, and it goes to your wallet for next time.';
   $('#whishBox').classList.toggle('hidden', pay !== 'whish');
-  $('#cashBox').classList.toggle('hidden', pay !== 'cod');
   $('#walletBal').textContent = 'Balance ' + money(account?.wallet || 0);
   const wm = $('#walletMsg');
   wm.classList.toggle('hidden', pay !== 'wallet');
@@ -1726,18 +1725,8 @@ function updatePayBox() {
       : `⚠️ Not enough money in your wallet (${money(account?.wallet || 0)}). Pay in cash or with Whish – you can ask the cashier to add money to your card.`;
     wm.style.color = enough ? '' : '#b91c1c';
   }
-  const cash = parseFloat(f.elements.cash_given.value);
-  const cm = $('#changeMsg');
-  if (pay === 'cod' && cash > 0) {
-    cm.innerHTML = cash + 0.001 < total ? `⚠️ That is less than the total (${money(total)}).`
-      : `💰 Change: <b>${money(cash - total)}</b> goes to your J&A wallet.`;
-    cm.style.color = cash + 0.001 < total ? '#b91c1c' : '#15803d';
-  } else {
-    cm.textContent = 'The change goes to your J&A wallet – for example, you pay $100 for $99 and $1 is added to your wallet.';
-    cm.style.color = '';
-  }
 }
-$('#payForm').addEventListener('input', e => { if (e.target.name === 'cash_given' || e.target.name === 'wallet_add') updatePayBox(); });
+$('#payForm').addEventListener('input', e => { if (e.target.name === 'wallet_add') updatePayBox(); });
 $('#topupBox').addEventListener('click', e => {
   const b = e.target.closest('[data-add]'); if (!b) return;
   const inp = $('#payForm').elements.wallet_add;
@@ -1927,8 +1916,7 @@ function showReceipt(order, fd) {
   const how = order.payment === 'wallet'
     ? `Paid from your J&amp;A wallet. Wallet balance now: <b>${money(order.wallet)}</b>.`
     : order.payment === 'cod'
-    ? 'Pay <b>' + money(order.to_pay ?? order.total) + '</b> in cash when your order arrives.'
-      + (order.change > 0 ? `<br>💰 Your change <b>${money(order.change)}</b> was added to your J&amp;A wallet (now ${money(order.wallet)}).` : '')
+    ? 'Pay <b>' + money(order.to_pay ?? order.total) + '</b> in cash when your order arrives. Any change goes to your J&amp;A wallet.'
     : 'Your Whish Money transfer (ref <b>' + esc(fd.whish_ref) + '</b>) will be checked by our staff.';
   const added = order.wallet_add > 0 ? `<p class="earn">💳 The cashier added <b>${money(order.wallet_add)}</b> to your J&amp;A card · Wallet now <b>${money(order.wallet)}</b></p>` : '';
   const c = order.card;

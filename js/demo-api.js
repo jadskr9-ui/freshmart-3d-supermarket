@@ -136,7 +136,8 @@
     db.products.forEach(p => { if (!('brand' in p)) { p.brand = ''; p.image = null; } });
     localStorage.setItem(KEY, JSON.stringify(db));
   }
-  for (const t of ['wallet_transactions', 'reviews', 'reports']) { db[t] ||= []; db.seq[t] ||= 0; }
+  for (const t of ['wallet_transactions', 'reviews', 'reports', 'order_status_log']) { db[t] ||= []; db.seq[t] ||= 0; }
+  if (!db.order_status_log.length) db.orders.forEach(o => insert('order_status_log', { order_id: o.id, status: 'placed', created_at: o.created_at }));
   db.customers.forEach(c => { if (c.wallet_balance === undefined) c.wallet_balance = 0; });
   const save = () => localStorage.setItem(KEY, JSON.stringify(db));
   const insert = (table, row) => { row.id = ++db.seq[table]; db[table].push(row); return row; };
@@ -314,6 +315,7 @@
       const o = insert('orders', { customer_id: card.id, cash_given: cash, change_to_wallet: change, wallet_topup: walletAdd, customer_name: name, phone, address, payment_method: b.payment,
         whish_phone: b.payment === 'whish' ? b.whish_phone : null, whish_ref: b.payment === 'whish' ? b.whish_ref : null,
         subtotal, points_used: used, points_discount: disc, points_earned: earned, total, status: b.payment === 'wallet' ? 'paid' : 'pending', created_at: now() });
+      insert('order_status_log', { order_id: o.id, status: 'placed', created_at: now() });
       let wallet = null;
       if (b.payment === 'wallet') wallet = walletMove(customerId, -total, 'payment', `Paid order #${o.id}`, o.id);
       if (walletAdd > 0) wallet = walletMove(customerId, walletAdd, 'topup', `Added at the cashier with order #${o.id}`, o.id);
@@ -367,8 +369,7 @@
             const c = insert('customers', { card_number: newCardNumber(), ...fields, points: 0, lifetime_points: 0, total_spent: 0, tier_id: 1, wallet_balance: 0, created_at: now() });
             addPoints(c.id, WELCOME_POINTS, 'welcome', 'Welcome gift'); id = c.id;
           }
-          customer.id = id;
-          return { ok: true, claimed: !!old, user: profileOf(id) };
+          return { ok: true, claimed: !!old, phone };         // you log in yourself afterwards
         }
         case 'login': {
           if (fails('fm_login_fails').length >= LOGIN_MAX_FAIL) fail('Too many wrong tries. Wait 5 minutes and try again.', 429);
@@ -400,7 +401,8 @@
           const orders = db.orders.filter(o => o.customer_id === id).sort((x, y) => y.id - x.id).slice(0, 50).map(o => ({ ...o,
             items: db.order_items.filter(i => i.order_id === o.id).map(i => ({ id: i.id, name: i.name, qty: i.qty, returned_qty: i.returned_qty || 0, unit_price: i.unit_price, on_sale: i.on_sale })),
             can_return: o.status !== 'cancelled' && Date.parse(o.created_at.replace(' ', 'T')) > Date.now() - RETURN_DAYS * 86400000,
-            reviewed: db.reviews.some(r => r.order_id === o.id) }));
+            reviewed: db.reviews.some(r => r.order_id === o.id),
+            tracking: Object.fromEntries([...db.order_status_log].filter(l => l.order_id === o.id).reverse().map(l => [l.status, l.created_at])) }));
           return { orders, return_days: RETURN_DAYS }; }
         case 'return_items': { const id = needCustomer();
           const o = db.orders.find(o => o.id === +b.order_id && o.customer_id === id);
@@ -628,9 +630,18 @@
         case 'orders': return [...db.orders].sort((x, y) => y.id - x.id).slice(0, 200).map(o => ({ ...o,
           card_number: o.customer_id ? (byId('customers', o.customer_id) || {}).card_number : null,
           items: db.order_items.filter(i => i.order_id === o.id) }));
-        case 'order_status': if (!['pending', 'paid', 'delivered', 'cancelled'].includes(b.status)) fail('Bad status');
+        case 'order_status': if (!['pending', 'paid', 'packed', 'on_the_way', 'delivered', 'cancelled'].includes(b.status)) fail('Bad status');
           { const o = byId('orders', b.id); if (!o) fail('Order not found', 404);
             if (b.status === 'cancelled' && o.status !== 'cancelled' && o.payment_method === 'wallet' && o.customer_id) walletMove(o.customer_id, o.total, 'refund', `Order #${o.id} cancelled`, o.id);
+            const cash = b.cash_received !== undefined && b.cash_received !== null && b.cash_received !== '' ? r2(+b.cash_received) : null;
+            if (b.status === 'delivered' && o.payment_method === 'cod' && cash !== null && o.cash_given == null && o.customer_id) {
+              const due = r2(o.total + (o.wallet_topup || 0));
+              if (cash < due) fail(`The cash must be at least $${due.toFixed(2)}.`);
+              if (cash > due + 500) fail('That is too much cash for this order.');
+              o.cash_given = cash; o.change_to_wallet = r2(cash - due);
+              if (o.change_to_wallet > 0) walletMove(o.customer_id, o.change_to_wallet, 'change', `Change from order #${o.id} (gave $${cash.toFixed(2)})`, o.id);
+            }
+            if (b.status !== o.status) insert('order_status_log', { order_id: o.id, status: b.status, created_at: now() });
             o.status = b.status; return { ok: true }; }
         case 'messages': return {
           reports: [...db.reports].sort((x, y) => y.id - x.id).map(r => ({ ...r, card_number: r.customer_id ? (byId('customers', r.customer_id) || {}).card_number : null })),

@@ -96,8 +96,8 @@ $('#loginForm').addEventListener('submit', e => {
   submitting(f, async () => {
     const d = await api('login', { login: f.elements.login.value, password: f.elements.password.value });
     setUser(d.user); closeModals(); f.reset();
+    history.replaceState(null, '', 'index.html');           // stay on the home page: press the logo to enter the store
     toast(t('welcome_back', { name: d.user.full_name.split(' ')[0] }));
-    if (sessionStorage.getItem('ja_after_login') === 'store') { sessionStorage.removeItem('ja_after_login'); location.href = 'store.html'; }
   });
 });
 
@@ -125,9 +125,11 @@ $('#signupForm').addEventListener('submit', e => {
   const f = e.target;
   submitting(f, async () => {
     const d = await api('signup', Object.fromEntries(new FormData(f)));
-    setUser(d.user); closeModals(); f.reset(); $('#locMsg').textContent = '';
-    toast(d.claimed ? t('claimed') : t('signed_up', { name: d.user.full_name.split(' ')[0] }));
-    if (sessionStorage.getItem('ja_after_login') === 'store') { sessionStorage.removeItem('ja_after_login'); location.href = 'store.html'; }
+    f.reset(); $('#locMsg').textContent = '';
+    // the account is ready: now log in with it
+    openModal('loginModal', (d.claimed ? t('claimed') + ' ' : '') + t('account_created'));
+    $('#loginForm').elements.login.value = d.phone;
+    setTimeout(() => $('#loginForm').elements.password.focus(), 60);
   });
 });
 
@@ -175,8 +177,7 @@ $('#reportForm').addEventListener('submit', e => {
 
 // ---------------------------------------------------------------- enter the store (login first)
 function enterStore() {
-  if (!user) {                                     // guests log in first, then go straight in
-    sessionStorage.setItem('ja_after_login', 'store');
+  if (!user) {                                     // guests log in first (then press the logo again)
     openModal('loginModal', t('login_needed'));
     return;
   }
@@ -339,6 +340,30 @@ async function renderProfile(body) {
 }
 
 const STATUS = s => `<span class="pill ${s}">${esc(t('status_' + s))}</span>`;
+
+/** Order tracking line: placed -> packed -> the driver took it -> delivered (icons + text, not only colour). */
+const TRACK = [
+  { key: 'placed', ico: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>' },
+  { key: 'packed', ico: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>' },
+  { key: 'on_the_way', ico: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>' },
+  { key: 'delivered', ico: '<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 15l2 2 4-4"/>' },
+];
+const STEP_OF = { pending: 0, paid: 0, packed: 1, on_the_way: 2, delivered: 3 };
+const time = s => s ? new Date(String(s).replace(' ', 'T')).toLocaleString(getLang() === 'ar' ? 'ar-LB' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+function tracking(o) {
+  if (o.status === 'cancelled') return `<p class="track-cancel">✕ ${esc(t('track_cancelled'))}</p>`;
+  const cur = STEP_OF[o.status] ?? 0, log = o.tracking || {};
+  const at = { placed: log.placed || o.created_at, packed: log.packed, on_the_way: log.on_the_way, delivered: log.delivered };
+  return `
+    <div class="track" role="list" aria-label="${esc(t('track_title'))}">
+      ${TRACK.map((s, i) => `
+        <div class="tstep ${i < cur ? 'done' : i === cur ? (cur === 3 ? 'done' : 'now') : ''}" role="listitem" ${i === cur ? 'aria-current="step"' : ''}>
+          <span class="tdot"><svg viewBox="0 0 24 24" aria-hidden="true">${i < cur || (i === cur && cur === 3) ? '<path d="M5 12l5 5 9-10"/>' : s.ico}</svg></span>
+          <span class="tlbl"><b>${esc(t('track_' + s.key))}</b><small>${i <= cur && at[s.key] ? esc(time(at[s.key])) : esc(t('track_' + s.key + '_d'))}</small></span>
+        </div>`).join('')}
+    </div>
+    <p class="track-now">${esc(t('track_step', { n: cur + 1 }))} · <b>${esc(t('track_' + TRACK[cur].key + '_now'))}</b></p>`;
+}
 async function renderOrders(body) {
   const d = await api('orders');
   orders = d.orders;
@@ -349,6 +374,7 @@ async function renderOrders(body) {
     <article class="order">
       <div class="order-head"><b>${esc(t('order_n', { id: o.id }))}</b>${STATUS(o.status)}</div>
       <small class="small">${date(o.created_at)} · ${esc(t('pay_' + o.payment_method))}</small>
+      ${tracking(o)}
       <ul>${o.items.map(i => `<li><span>${i.qty} × ${esc(i.name)} ${i.returned_qty ? `<span class="ret">(${esc(t('returned', { n: i.returned_qty }))})</span>` : ''}</span><span>${money(i.unit_price * i.qty)}</span></li>`).join('')}</ul>
       ${+o.change_to_wallet > 0 ? `<p class="note">💰 ${esc(t('change_note', { v: money(o.change_to_wallet) }))}</p>` : ''}
       <div class="foot">
@@ -476,7 +502,7 @@ async function renderReview(body) {
 applyI18n();
 refreshUser().then(() => {
   const q = new URLSearchParams(location.search);
-  if (q.get('login') && !user) { sessionStorage.setItem('ja_after_login', 'store'); openModal('loginModal', t('login_needed')); }
+  if (q.get('login') && !user) openModal('loginModal', t('login_needed'));
   if (q.get('panel') && user) openPanel(q.get('panel'));
 }).catch(() => {});
 loadReviews();

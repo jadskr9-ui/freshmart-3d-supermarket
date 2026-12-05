@@ -329,8 +329,9 @@ async function loadOrders() {
       <div class="order-top">
         <div><b>#${o.id}</b> · ${esc(o.customer_name)} · <b>${money(o.total)}</b>
           <span class="pill ${o.status}">${o.status}</span></div>
-        <select data-order="${o.id}">
-          ${['pending', 'paid', 'delivered', 'cancelled'].map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}
+        <select data-order="${o.id}" data-pay="${o.payment_method}" data-due="${(+o.total + +(o.wallet_topup || 0)).toFixed(2)}" data-cash="${o.cash_given ?? ''}">
+          ${[['pending', 'Placed'], ['paid', 'Paid'], ['packed', '📦 Packed'], ['on_the_way', '🛵 Driver took it'], ['delivered', '✅ Delivered'], ['cancelled', 'Cancelled']]
+              .map(([s, l]) => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
       <div class="meta">📞 ${esc(o.phone)} · 📍 ${esc(o.address)} · ${o.created_at}</div>
@@ -371,8 +372,15 @@ $('#tab-messages').addEventListener('click', async e => {
 $('#orderList').addEventListener('change', async e => {
   const id = e.target.dataset.order;
   if (!id) return;
-  await api('order_status', { id, status: e.target.value });
-  toast('Order updated'); loadOrders();
+  const sel = e.target, body = { id, status: sel.value };
+  // cash on delivery: the driver tells how much cash the customer gave, the change goes to the customer's wallet
+  if (sel.value === 'delivered' && sel.dataset.pay === 'cod' && !sel.dataset.cash) {
+    const v = prompt(`Cash received from the customer? (due $${sel.dataset.due})\nThe change goes to the customer's J&A wallet. Leave empty if they gave the exact amount.`, sel.dataset.due);
+    if (v === null) { loadOrders(); return; }
+    body.cash_received = v.trim() === '' ? sel.dataset.due : v.trim();
+  }
+  try { await api('order_status', body); toast('Order updated'); } catch (err) { toast(err.message); }
+  loadOrders();
 });
 
 // ---------- security: PIN + login history ----------

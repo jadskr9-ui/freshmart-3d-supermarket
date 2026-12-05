@@ -88,6 +88,8 @@ try {
                    $subtotal, $ptsUsed, $ptsDiscount, $ptsEarned, $total, $cashGiven, $change, $walletAdd, $method === 'wallet' ? 'paid' : 'pending']);
     $orderId = (int)$pdo->lastInsertId();
 
+    $pdo->prepare('INSERT INTO order_status_log (order_id, status) VALUES (?, ?)')->execute([$orderId, 'placed']);
+
     // ----- wallet -----
     $wallet = null;
     if ($method === 'wallet') $wallet = wallet_move($pdo, $customerId, -$total, 'payment', "Paid order #$orderId", $orderId);

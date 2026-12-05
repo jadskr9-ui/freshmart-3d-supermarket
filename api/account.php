@@ -61,9 +61,8 @@ case 'signup':
         add_points($pdo, $id, WELCOME_POINTS, 'welcome', 'Welcome gift');
     }
     $pdo->commit();
-    session_regenerate_id(true);
-    $_SESSION['customer_id'] = $id;
-    json_out(['ok' => true, 'claimed' => (bool)$old, 'user' => profile($pdo, $id)]);
+    // the account is created, but you log in yourself afterwards
+    json_out(['ok' => true, 'claimed' => (bool)$old, 'phone' => $phone]);
 
 // ---------------------------------------------------------------- login (name or phone + password)
 case 'login':
@@ -123,12 +122,15 @@ case 'orders':
     $orders = $st->fetchAll();
     $items = $pdo->prepare('SELECT id, name, qty, returned_qty, unit_price, on_sale FROM order_items WHERE order_id = ?');
     $rev = $pdo->prepare('SELECT rating FROM reviews WHERE order_id = ?');
+    $log = $pdo->prepare('SELECT status, MIN(created_at) AS at FROM order_status_log WHERE order_id = ? GROUP BY status');
     foreach ($orders as &$o) {
         $items->execute([$o['id']]);
         $o['items'] = $items->fetchAll();
         $o['can_return'] = $o['status'] !== 'cancelled' && strtotime($o['created_at']) > time() - RETURN_DAYS * 86400;
         $rev->execute([$o['id']]);
         $o['reviewed'] = $rev->fetchColumn() !== false;
+        $log->execute([$o['id']]);
+        $o['tracking'] = $log->fetchAll(PDO::FETCH_KEY_PAIR);      // status => first time
     }
     json_out(['orders' => $orders, 'return_days' => RETURN_DAYS]);
 

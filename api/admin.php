@@ -229,13 +229,27 @@ case 'orders':
 
 case 'order_status':
     $status = $in['status'] ?? '';
-    if (!in_array($status, ['pending','paid','delivered','cancelled'], true)) json_out(['error' => 'Bad status'], 422);
+    if (!in_array($status, ['pending','paid','packed','on_the_way','delivered','cancelled'], true)) json_out(['error' => 'Bad status'], 422);
     $st = $pdo->prepare('SELECT * FROM orders WHERE id=?');
     $st->execute([(int)($in['id'] ?? 0)]);
     $o = $st->fetch();
     if (!$o) json_out(['error' => 'Order not found'], 404);
     $pdo->beginTransaction();
     $pdo->prepare('UPDATE orders SET status=? WHERE id=?')->execute([$status, $o['id']]);
+    if ($status !== $o['status']) $pdo->prepare('INSERT INTO order_status_log (order_id, status) VALUES (?, ?)')->execute([$o['id'], $status]);
+    // cash on delivery: the driver says how much cash the customer gave -> the change goes to the J&A wallet
+    $cash = isset($in['cash_received']) && $in['cash_received'] !== '' ? round((float)$in['cash_received'], 2) : null;
+    if ($status === 'delivered' && $o['payment_method'] === 'cod' && $cash !== null && $o['cash_given'] === null && $o['customer_id']) {
+        $due = round($o['total'] + $o['wallet_topup'], 2);
+        if ($cash < $due) { $pdo->rollBack(); json_out(['error' => 'The cash must be at least ' . CURRENCY . number_format($due, 2) . '.'], 422); }
+        if ($cash > $due + 500) { $pdo->rollBack(); json_out(['error' => 'That is too much cash for this order.'], 422); }
+        $change = round($cash - $due, 2);
+        $pdo->prepare('UPDATE orders SET cash_given=?, change_to_wallet=? WHERE id=?')->execute([$cash, $change, $o['id']]);
+        if ($change > 0) {
+            require_once __DIR__ . '/../includes/account.php';
+            wallet_move($pdo, (int)$o['customer_id'], $change, 'change', "Change from order #{$o['id']} (gave " . CURRENCY . number_format($cash, 2) . ')', (int)$o['id']);
+        }
+    }
     // cancelling an order paid with the wallet gives the money back to the wallet
     if ($status === 'cancelled' && $o['status'] !== 'cancelled' && $o['payment_method'] === 'wallet' && $o['customer_id']) {
         require_once __DIR__ . '/../includes/account.php';

@@ -157,6 +157,17 @@ function migrate(PDO $pdo): void {
     }
     if (!column_exists($pdo, 'order_items', 'returned_qty'))
         $pdo->exec('ALTER TABLE order_items ADD COLUMN returned_qty INT NOT NULL DEFAULT 0');
+    // order tracking: placed -> packed -> on the way (driver took it) -> delivered
+    $st = $pdo->query("SHOW COLUMNS FROM orders LIKE 'status'")->fetch();
+    if ($st && strpos($st['Type'], 'on_the_way') === false)
+        $pdo->exec("ALTER TABLE orders MODIFY status ENUM('pending','paid','packed','on_the_way','delivered','cancelled') NOT NULL DEFAULT 'pending'");
+    if (!table_exists($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), 'order_status_log')) {
+        $pdo->exec("CREATE TABLE order_status_log (
+            id INT AUTO_INCREMENT PRIMARY KEY, order_id INT NOT NULL, status VARCHAR(20) NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE)");
+        $pdo->exec("INSERT INTO order_status_log (order_id, status, created_at) SELECT id, 'placed', created_at FROM orders");
+    }
     if (!column_exists($pdo, 'orders', 'wallet_topup'))
         $pdo->exec('ALTER TABLE orders ADD COLUMN wallet_topup DECIMAL(10,2) NOT NULL DEFAULT 0');
     if (!column_exists($pdo, 'orders', 'cash_given')) {
