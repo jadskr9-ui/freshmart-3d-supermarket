@@ -7,15 +7,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261205l">
-  <link rel="stylesheet" href="css/admin.css?v=20261205l">
-  <link rel="stylesheet" href="css/theme.css?v=20261205l">
+  <link rel="stylesheet" href="css/style.css?v=20261205m">
+  <link rel="stylesheet" href="css/admin.css?v=20261205m">
+  <link rel="stylesheet" href="css/theme.css?v=20261205m">
+  <link rel="stylesheet" href="css/admin-ui.css?v=20261205m">
 </head>
 <body class="admin">
   <!-- Staff login: PIN or Face ID, directly here (no customer account needed) -->
   <div class="denied hidden" id="denied">
     <div class="staff-card">
-      <img class="staff-logo" src="img/logo.png?v=20261205l" alt="J&amp;A Supermarket">
+      <img class="staff-logo" src="img/logo.png?v=20261205m" alt="J&amp;A Supermarket">
       <h1>Staff login</h1>
       <p class="staff-sub">Admin panel – J&amp;A Supermarket</p>
 
@@ -45,7 +46,7 @@
   </div>
   <div id="panel" class="hidden">
   <aside class="side">
-    <div class="brand">🛒 J&amp;A Supermarket<small>Admin panel</small></div>
+    <div class="brand"><img src="img/logo.png?v=20261205m" alt=""><span>J&amp;A Supermarket<small>Admin panel</small></span></div>
     <nav>
       <button data-tab="dashboard" class="active"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
       <button data-tab="store"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg><span>Edit store</span></button>
@@ -65,6 +66,13 @@
   </aside>
 
   <main>
+    <header class="appbar">
+      <div><span class="hello" id="appHello">Hello 👋</span><span class="today" id="appToday"></span></div>
+      <nav class="appbar-actions" aria-label="Quick links">
+        <a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg>Home page</a>
+        <a href="store.html" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Open 3D store</a>
+      </nav>
+    </header>
     <!-- Dashboard -->
     <section id="tab-dashboard" class="tab">
       <h1>Dashboard</h1>
@@ -148,7 +156,8 @@
         <h1>Orders</h1>
         <select id="orderFilter" style="width:auto">
           <option value="">All</option><option value="pending">Pending</option>
-          <option value="paid">Paid</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option>
+          <option value="paid">Paid</option><option value="packed">Packed</option><option value="on_the_way">On the way</option>
+          <option value="delivered">Delivered</option><option value="cancelled">Cancelled</option>
         </select>
       </div>
       <div id="orderList"></div>
@@ -297,8 +306,8 @@
     </form>
   </div>
   <div id="toast"></div>
-  <script src="js/demo-api.js?v=20261205l"></script>
-  <script type="module" src="js/admin.js?v=20261205l"></script>
+  <script src="js/demo-api.js?v=20261205m"></script>
+  <script type="module" src="js/admin.js?v=20261205m"></script>
   </div>
 </body>
 </html>

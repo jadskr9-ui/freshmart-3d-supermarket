@@ -93,14 +93,30 @@ document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('cli
 }));
 
 // ---------- dashboard ----------
+const STAT_ICON = {
+  money: '<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  today: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  tag: '<path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/>',
+  down: '<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+};
 async function loadStats() {
   const s = await api('stats');
-  const box = (label, val, cls = '') => `<div class="stat ${cls}"><span>${label}</span><b>${val}</b></div>`;
+  const n = v => (+v).toLocaleString('en-US');
+  // icon + colour per number; problems are red only when there really is one
+  const box = (label, val, icon, tone) => `<div class="stat tone-${tone}"><span class="s-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${STAT_ICON[icon]}</svg></span>`
+    + `<div><span class="s-lbl">${label}</span><b>${val}</b></div></div>`;
   $('#stats').innerHTML =
-    box('Revenue (paid)', money(s.revenue), 'green') + box('Orders', s.orders) + box('Pending orders', s.pending) +
-    box('Orders today', s.today_orders) + box('Products', s.products) + box('In sale corner', s.on_sale, 'red') +
-    box('Expired', s.expired, 'red') + box('Low stock (<10)', s.low_stock) +
-    box('Card members', s.members) + box('Unspent points', s.points_out.toLocaleString());
+    box('Revenue (paid)', money(s.revenue), 'money', 'green') + box('Orders', n(s.orders), 'orders', 'blue') +
+    box('Pending orders', n(s.pending), 'clock', +s.pending ? 'orange' : 'calm') + box('Orders today', n(s.today_orders), 'today', 'blue') +
+    box('Products', n(s.products), 'box', 'blue') + box('In sale corner', n(s.on_sale), 'tag', 'orange') +
+    box('Expired', n(s.expired), 'alert', +s.expired ? 'red' : 'calm') + box('Low stock (<10)', n(s.low_stock), 'down', +s.low_stock ? 'red' : 'calm') +
+    box('Card members', n(s.members), 'users', 'violet') + box('Unspent points', n(s.points_out), 'star', 'orange');
   const maxT = Math.max(1, ...s.tiers.map(t => +t.members));
   $('#tierBars').innerHTML = s.tiers.map(t => `
     <div class="bar-row"><span>${esc(t.name)}</span>
@@ -108,7 +124,7 @@ async function loadStats() {
   const maxP = Math.max(1, ...s.top_products.map(p => +p.sold));
   $('#topProducts').innerHTML = s.top_products.length ? s.top_products.map(p => `
     <div class="bar-row"><span>${esc(p.name)}</span>
-      <div class="bar"><div style="width:${p.sold / maxP * 100}%;background:#16a34a"></div></div><b>${p.sold}</b></div>`).join('')
+      <div class="bar"><div style="width:${p.sold / maxP * 100}%;background:linear-gradient(90deg,#1d6fd8,#f5891f)"></div></div><b>${p.sold}</b></div>`).join('')
     : '<p class="small">No sales yet.</p>';
 }
 
@@ -379,7 +395,7 @@ async function loadOrders() {
   const f = $('#orderFilter').value;
   const list = orders.filter(o => !f || o.status === f);
   $('#orderList').innerHTML = list.length ? list.map(o => `
-    <div class="order">
+    <div class="order st-${o.status}">
       <div class="order-top">
         <div><b>#${o.id}</b> · ${esc(o.customer_name)} · <b>${money(o.total)}</b>
           <span class="pill ${o.status}">${o.status}</span></div>
@@ -626,6 +642,9 @@ async function start() {
   $('#pointsInfo').innerHTML = `Customers earn <b>${info.points_per_dollar} points per $1</b> (Gold ×1.5, Platinum ×2). ` +
     `<b>${info.points_per_dollar_off} points = $1</b> off. New cards get ${info.welcome_points} points.`;
   $('#panel').classList.remove('hidden');
+  const h = new Date().getHours();
+  $('#appHello').textContent = `${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${info.name} 👋`;
+  $('#appToday').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   loadStats();
 }
 start();
