@@ -1752,9 +1752,14 @@ function renderCheckout() {
       <span class="swatch" style="background:${p.color}"></span>
       <span class="nm">${esc(p.name)}
         <small>${p.on_sale ? `<span class="tag-sale">SALE -${p.discount}%</span> ` : ''}${qty} × ${money(p.final_price)}</small></span>
-      <span class="ret-btns">
-        <button type="button" data-ret="${p.id}" title="Give one back" aria-label="Give one ${esc(p.name)} back">−1</button>
-        ${qty > 1 ? `<button type="button" data-ret="${p.id}" data-all="1" title="Give all back" aria-label="Give all ${esc(p.name)} back">✕</button>` : ''}
+      <span class="qty-ctl">
+        <span class="stepper">
+          <button type="button" data-ret="${p.id}" title="Give one back" aria-label="One less ${esc(p.name)}">−</button>
+          <output aria-label="Quantity">${qty}</output>
+          <button type="button" data-more="${p.id}" title="Add one more" aria-label="One more ${esc(p.name)}" ${qty >= p.stock ? 'disabled' : ''}>+</button>
+        </span>
+        <button type="button" class="del" data-ret="${p.id}" data-all="1" title="Remove from my order" aria-label="Remove ${esc(p.name)}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
       </span>
       <b>${money(p.final_price * qty)}</b>
     </div>`).join('');
@@ -1772,6 +1777,19 @@ function renderCheckout() {
 
 // Changed your mind at the cashier (took 2 by mistake, not enough money...): give items back
 $('#cartList').addEventListener('click', e => {
+  // "+": one more of the same product (taken from its shelf)
+  const more = e.target.closest('[data-more]');
+  if (more) {
+    const l = cart.get(+more.dataset.more);
+    if (l && addToCart(l.p)) {
+      beep(1320, 0.07, 'square', 0.06);
+      say(`One more ${l.p.name}, sure!`);
+      const { count } = cartTotals();
+      drawRegister('TOTAL', `${count} item${count > 1 ? 's' : ''}`, pointsMath().total);
+      renderCheckout();
+    }
+    return;
+  }
   const b = e.target.closest('[data-ret]');
   const line = b && cart.get(+b.dataset.ret);
   if (!line) return;

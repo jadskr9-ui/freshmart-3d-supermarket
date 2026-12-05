@@ -194,3 +194,14 @@ tbody tr:hover td, table tr:hover td { background: #fafcfe; }
 .steps li { font-size: clamp(.75rem, 1.4vh, .92rem); }
 .steps .dot { width: 16px; height: 16px; }
 #intro .tag { font-size: clamp(.95rem, 1.7vh, 1.1rem); }
+
+/* receipt at the cashier: − qty + and a delete button */
+.qty-ctl { display: inline-flex; align-items: center; gap: 8px; }
+.qty-ctl .stepper { display: inline-flex; align-items: center; border: 1.5px solid #cfdcec; border-radius: 999px; overflow: hidden; background: #fff; }
+.qty-ctl .stepper button { width: 36px; height: 36px; border: 0; background: none; font: 800 1.15rem "Rubik", sans-serif; color: #1557ad; cursor: pointer; transition: background .15s; }
+.qty-ctl .stepper button:hover:not(:disabled) { background: #e8f1fd; }
+.qty-ctl .stepper button:disabled { color: #b6c3d4; cursor: not-allowed; }
+.qty-ctl output { min-width: 26px; text-align: center; font: 800 .95rem "Rubik", sans-serif; color: #0f1b2d; }
+.qty-ctl .del { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #fecaca; background: #fff5f5; color: #dc2626; display: grid; place-items: center; cursor: pointer; transition: background .15s; }
+.qty-ctl .del:hover { background: #fee2e2; }
+.qty-ctl .del svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
