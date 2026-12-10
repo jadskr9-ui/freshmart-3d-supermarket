@@ -505,28 +505,13 @@
 
     async auth(a, b) {
       if (!db.admins[0].pin_hash) db.admins[0].pin_hash = await sha(DEFAULT_PIN);
-      if (a === 'status') return { logged_in: isAdmin(), name: isAdmin() ? 'admin' : null, has_face: db.admin_faces.length > 0 };
+      if (a === 'status') return { logged_in: isAdmin(), name: isAdmin() ? 'admin' : null };
       if (a === 'pin_login') {
         if (recentFails('pin') >= PIN_MAX_TRIES) fail('Too many wrong PINs. Wait 5 minutes.', 429);
         const admin = db.admins[0];
         if (admin.pin_hash === await sha(digits(b.pin))) { logLogin(admin.id, 'pin', true); session.id = admin.id; return { ok: true }; }
         logLogin(null, 'pin', false);
         fail(`Wrong PIN. ${PIN_MAX_TRIES - recentFails('pin')} tries left.`, 401);
-      }
-      if (a === 'register_face') {
-        requireAdmin();
-        insert('admin_faces', { admin_id: session.id, descriptor: readDescriptor(b.descriptor), label: (b.label || 'Face').slice(0, 100), created_at: now(), last_used: null });
-        return { ok: true };
-      }
-      if (a === 'face_login') {
-        if (recentFails('face') >= 10) fail('Too many tries. Wait 5 minutes or use the PIN.', 429);
-        const d = readDescriptor(b.descriptor);
-        if (!db.admin_faces.length) fail('No face registered', 404);
-        let best = null, bestD = Infinity;
-        for (const f of db.admin_faces) { const x = faceDistance(d, f.descriptor); if (x < bestD) { bestD = x; best = f; } }
-        if (bestD > FACE_MATCH_DISTANCE) { logLogin(null, 'face', false); fail('Face not recognised', 401); }
-        best.last_used = now(); logLogin(best.admin_id, 'face', true); session.id = best.admin_id;
-        return { ok: true, distance: r2(bestD) };
       }
       if (a === 'logout') { session.id = 0; return { ok: true }; }
       fail('Unknown action', 400);
@@ -670,8 +655,6 @@
           reviews: [...db.reviews].sort((x, y) => y.id - x.id).map(r => ({ ...r, full_name: (byId('customers', r.customer_id) || {}).full_name, card_number: (byId('customers', r.customer_id) || {}).card_number })) };
         case 'report_done': { const r = byId('reports', b.id); if (r) r.status = r.status === 'new' ? 'done' : 'new'; return { ok: true }; }
         case 'delete_review': db.reviews = db.reviews.filter(r => r.id !== +b.id); return { ok: true };
-        case 'faces': return db.admin_faces.map(f => ({ id: f.id, label: f.label, created_at: f.created_at, last_used: f.last_used }));
-        case 'delete_face': db.admin_faces = db.admin_faces.filter(f => f.id !== +b.id); return { ok: true };
         case 'change_pin': if (!/^\d{4,12}$/.test(String(b.pin || ''))) fail('The PIN must be 4 to 12 digits.');
           db.admins[0].pin_hash = await sha(b.pin); return { ok: true };
         case 'logins': return [...db.admin_logins].sort((x, y) => y.id - x.id).slice(0, 30).map(l => ({ ...l, username: l.admin_id ? 'admin' : null }));

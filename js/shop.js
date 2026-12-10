@@ -2,10 +2,7 @@
 //  J&A Supermarket – the walk-in 3D supermarket (Three.js)
 // =====================================================================
 import * as THREE from 'three';
-import {
-  cameraSupported, loadFaceModels, startCamera, stopCamera, scanFace, faceLogin,
-  pinLogin, authStatus, logout
-} from './faceid.js';
+import { logout } from './staff-auth.js';
 
 const $ = s => document.querySelector(s);
 let CURRENCY = '$';
@@ -16,7 +13,7 @@ const POINTS = { perDollar: 10, perDollarOff: 100 };   // replaced by api/loyalt
 // ---------------------------------------------------------------------
 //  Game state
 // ---------------------------------------------------------------------
-// intro -> entering -> play <-> paused / modal -> cinematic (admin door)
+// intro -> entering -> play <-> paused / modal
 let state = 'intro';
 let products = [];
 const cart = new Map();                 // product id -> { p, qty }
@@ -182,12 +179,10 @@ const trimMat = mat(0x16a34a);
   const lamp = new THREE.MeshBasicMaterial({ color: 0xffffff });
   for (let x = -15; x <= 15; x += 6) for (let z = -12; z <= 12; z += 6) addBox(2.6, 0.06, 0.5, lamp, x, H - 0.04, z);
 
-  // side + back walls (back wall has a gap for the staff door)
+  // side + back walls (the back wall is one solid wall)
   addBox(0.3, H, D, wallMat, -W / 2, H / 2, 0); addCollider(-21, -19.85, -17, 17);
   addBox(0.3, H, D, wallMat, W / 2, H / 2, 0);  addCollider(19.85, 21, -17, 17);
-  addBox(4.35, H, 0.3, wallMat, -17.825, H / 2, -D / 2);
-  addBox(34.35, H, 0.3, wallMat, 2.825, H / 2, -D / 2);
-  addBox(1.3, H - 2.4, 0.3, wallMat, -15, 2.4 + (H - 2.4) / 2, -D / 2);
+  addBox(W, H, 0.3, wallMat, 0, H / 2, -D / 2);
   addCollider(-21, 21, -17, -15.85);
 
   // front wall with the entrance gap (x -2..2)
@@ -385,40 +380,7 @@ drawRegister();
 }
 
 // ---------------------------------------------------------------------
-//  Staff door (Face ID) – back wall, left
-// ---------------------------------------------------------------------
-const ADMIN_POINT = new THREE.Vector3(-15, 0, -14.6);
-const staffDoor = { open: 0, target: 0, pivot: null, scanner: null };
-{
-  const frameMat = mat(0x374151);
-  addBox(0.1, 2.5, 0.36, frameMat, -15.7, 1.25, -16);
-  addBox(0.1, 2.5, 0.36, frameMat, -14.3, 1.25, -16);
-  addBox(1.5, 0.1, 0.36, frameMat, -15, 2.45, -16);
-  staffDoor.pivot = new THREE.Group();
-  staffDoor.pivot.position.set(-15.65, 0, -15.95);
-  const door = addBox(1.3, 2.4, 0.07, mat(0x7c2d12), 0.65, 1.2, 0, staffDoor.pivot);
-  addBox(0.06, 0.06, 0.18, mat(0xd4d4d8, { metalness: 0.9 }), 1.15, 1.1, 0, staffDoor.pivot);
-  door.name = 'staffDoor';
-  scene.add(staffDoor.pivot);
-
-  const sign = makeSign('STAFF ONLY', { w: 1.6, h: 0.4, bg: '#dc2626', sub: 'Face ID access' });
-  sign.position.set(-15, 2.85, -15.83); scene.add(sign);
-
-  // Face ID panel on the wall (camera on top + glowing screen)
-  addBox(0.3, 0.42, 0.06, mat(0x111827), -13.95, 1.35, -15.82);
-  const cam = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-  cam.position.set(-13.95, 1.52, -15.78); scene.add(cam);
-  staffDoor.scanner = addBox(0.2, 0.2, 0.02, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), -13.95, 1.38, -15.78);
-
-  // staff room behind the door
-  const room = new THREE.Mesh(new THREE.BoxGeometry(4, H, 4), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, side: THREE.BackSide }));
-  room.position.set(-15, H / 2, -18.2); scene.add(room);
-  addBox(1.6, 0.8, 0.8, mat(0x78350f), -15, 0.4, -19.6);
-  addBox(0.9, 0.55, 0.05, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), -15, 1.15, -19.6);
-  addBox(0.5, 0.05, 0.5, new THREE.MeshBasicMaterial({ color: 0xffffff }), -15, H - 0.03, -18);
-}
-
-// ---------------------------------------------------------------------
+//  Products on shelves
 //  Products on shelves
 // ---------------------------------------------------------------------
 /** Joins several geometries into one; each piece keeps its own material slot. */
@@ -997,7 +959,7 @@ let cartSway = 0, lastYaw = 0;
 function updateCartRig(dt) {
   if (state === 'scanning') return;                    // parked at the cashier
   // the cart only appears once you put a product in it (never for the admin)
-  cartRig.visible = state !== 'cinematic' && state !== 'intro' && !IS_ADMIN && cart.size > 0;
+  cartRig.visible = state !== 'intro' && !IS_ADMIN && cart.size > 0;
   cartRig.children.forEach(c => { c.visible = true; });    // hands back on the handle
   cartRig.position.set(camera.position.x, 0, camera.position.z);
   updateCartSwing(dt);
@@ -1130,8 +1092,7 @@ function openModal(id) {
 }
 
 function closeModals() {
-  document.querySelectorAll('#checkout, #adminDoor').forEach(m => m.classList.add('hidden'));
-  stopCamera($('#faceVideo'));
+  document.querySelectorAll('#checkout').forEach(m => m.classList.add('hidden'));
   rebuildCartVisual();            // products go back into the cart if you didn't pay
   showPause();
 }
@@ -1291,8 +1252,6 @@ function updateEntering(dt) {
   if (enterT > 5.4) {
     entrance.target = 0;
     showPause();
-    // download Face ID in the background so the staff door is fast later
-    if (cameraSupported()) setTimeout(() => loadFaceModels().catch(() => {}), 3000);
   }
 }
 
@@ -1393,7 +1352,6 @@ function updateHint() {
   const hint = $('#hint');
   let text = '';
   if (near(CASHIER_POINT, 2.4)) text = cart.size ? 'Press E to pay at the cashier' : 'Your basket is empty – grab some products first';
-  else if (near(ADMIN_POINT, 2.2)) text = 'Press E for Face ID (staff only)';
   else if (camera.position.z > 13.5) text = cart.size
     ? "You can't leave until you pay at the cashier 🛒"   // products in the cart
     : 'Goodbye – see you again! 👋';                         // empty cart
@@ -1409,7 +1367,6 @@ function zoneName() {
   const { x, z } = camera.position;
   if (x < -6 && x > -18 && z > 7) return 'Cashier';
   if (x > 10.5 && z < -8.5) return 'Sale Corner 🔥';
-  if (x < -12 && z < -12) return 'Staff Door';
   if (z > 12) return 'Entrance';
   let best = null, bd = 3.2;
   for (const f of faces) {
@@ -1426,8 +1383,6 @@ function interact() {
     if (IS_ADMIN) { toast('👤 Staff cannot buy while logged in as admin. Log out first (Esc → Log out).'); return; }
     if (!cart.size) { toast('Your cart is empty'); say('Hi! Your cart is empty – grab some products first.'); return; }
     startScanScene();
-  } else if (near(ADMIN_POINT, 2.2)) {
-    openAdminDoor();
   }
 }
 
@@ -1980,161 +1935,7 @@ function showReceipt(order, fd) {
 }
 
 // ---------------------------------------------------------------------
-//  Staff door: Face ID first, small "Enter with PIN" button as backup
-// ---------------------------------------------------------------------
-const faceBox = $('#faceBox'), faceVideo = $('#faceVideo'), faceRing = $('#faceRing');
-const doorMsg = $('#doorMsg'), doorActions = $('#doorActions');
-const pinBox = $('#pinBox'), pinDots = $('#pinDots'), pinLink = $('#pinLink');
-let doorStatus = null, pin = '', pinBusy = false;
-
-function faceState(cls, msg, progress = null) {
-  faceBox.className = 'facebox ' + (cls || '');
-  if (msg !== undefined) doorMsg.innerHTML = msg;
-  if (progress !== null) faceRing.style.strokeDashoffset = 296 * (1 - progress);
-}
-
-function actionButton(label, fn, cls = 'btn full') {
-  const b = document.createElement('button');
-  b.className = cls; b.textContent = label;
-  b.addEventListener('click', fn);
-  doorActions.appendChild(b);
-  return b;
-}
-
-async function openAdminDoor() {
-  openModal('#adminDoor');
-  doorActions.innerHTML = '';
-  showPin(false);
-  faceState('', 'Checking…', 0);
-  try { doorStatus = await authStatus(); }
-  catch (e) { faceState('fail', e.message); return; }
-
-  if (doorStatus.logged_in) {
-    faceState('ok', 'You are already signed in as admin.', 1);
-    actionButton('Open the door', () => grantAccess());
-    return;
-  }
-  if (!doorStatus.has_face) {
-    showPin(true);
-    doorMsg.innerHTML = 'No Face ID saved yet – enter the staff PIN.<br><small class="small">Then add your face in the admin panel → Face ID &amp; security.</small>';
-    return;
-  }
-  faceUnlock();                                     // starts by itself, like a phone
-}
-
-async function faceUnlock() {
-  doorActions.innerHTML = '';
-  showPin(false);
-  if (!cameraSupported()) { faceState('fail', 'The camera needs <b>http://localhost</b> or https.'); return; }
-  try {
-    faceState('', 'Loading Face ID…', 0);
-    await loadFaceModels();
-    if (pinBox.classList.contains('hidden') === false) return;   // switched to PIN meanwhile
-    await startCamera(faceVideo);
-    faceState('scanning', 'Look at the camera…', 0);
-    const desc = await scanFace(faceVideo, { samples: 3, timeout: 12000, onProgress: (k, msg) => faceState('scanning', msg, k) });
-    faceState('scanning', 'Checking your face…', 1);
-    await faceLogin(desc);
-    stopCamera(faceVideo);
-    faceState('ok', undefined, 1);
-    grantAccess('Face recognised. Welcome back!');
-  } catch (e) {
-    stopCamera(faceVideo);
-    if (!pinBox.classList.contains('hidden')) return;
-    beep(180, 0.3, 'sawtooth', 0.08);
-    const msg = e.name === 'NotAllowedError' ? 'Camera permission was refused. Allow the camera in the address bar.' : e.message;
-    faceState('fail', '❌ ' + msg);
-    doorActions.innerHTML = '';
-    actionButton('😀 Try Face ID again', faceUnlock);
-  }
-}
-
-// ----- PIN pad -----
-function showPin(on) {
-  pinBox.classList.toggle('hidden', !on);
-  faceBox.classList.toggle('hidden', on);
-  pinLink.classList.toggle('hidden', on);
-  if (!on) return;
-  stopCamera(faceVideo);
-  pin = ''; drawPin();
-  doorMsg.textContent = 'Enter the staff PIN';
-  doorActions.innerHTML = '';
-  if (doorStatus?.has_face) actionButton('😀 Back to Face ID', faceUnlock, 'btn full secondary');
-}
-pinLink.addEventListener('click', () => showPin(true));
-
-function drawPin(cls = '') {
-  pinDots.className = 'pin-dots ' + cls;
-  pinDots.innerHTML = pin.length ? [...pin].map(() => '<i></i>').join('') : '<span>Type your PIN</span>';
-}
-pinBox.addEventListener('click', e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) pinKey(k); });
-addEventListener('keydown', e => {
-  if ($('#adminDoor').classList.contains('hidden') || pinBox.classList.contains('hidden')) return;
-  if (/^\d$/.test(e.key)) pinKey(e.key);
-  else if (e.key === 'Backspace') pinKey('del');
-  else if (e.key === 'Enter') pinKey('ok');
-});
-function pinKey(k) {
-  if (pinBusy) return;
-  if (k === 'del') pin = pin.slice(0, -1);
-  else if (k === 'ok') { submitPin(); return; }
-  else if (pin.length < 12) { pin += k; beep(900, 0.04, 'sine', 0.04); }
-  drawPin();
-}
-async function submitPin() {
-  if (pin.length < 4) { doorMsg.textContent = 'The PIN is too short.'; return; }
-  pinBusy = true;
-  doorMsg.textContent = 'Checking…';
-  try {
-    await pinLogin(pin);
-    drawPin('ok');
-    grantAccess('PIN correct. Welcome back!');
-  } catch (e) {
-    beep(180, 0.3, 'sawtooth', 0.08);
-    drawPin('fail');
-    doorMsg.textContent = '❌ ' + e.message;
-    pin = '';
-    setTimeout(() => drawPin(), 700);
-  } finally { pinBusy = false; }
-}
-
-function grantAccess(msg = 'Access granted. Welcome back!') {
-  doorMsg.innerHTML = '✅ ' + msg;
-  doorActions.innerHTML = '';
-  pinLink.classList.add('hidden');
-  beep(1046, 0.15); beep(1568, 0.25, 'sine', 0.12, 0.15);
-  setTimeout(() => {
-    $('#adminDoor').classList.add('hidden');
-    startStaffCinematic();
-  }, 1300);
-}
-// camera walks through the staff door, then the admin panel opens
-let cine = null;
-const fade = document.createElement('div');
-fade.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .8s;z-index:60';
-document.body.appendChild(fade);
-
-function startStaffCinematic() {
-  state = 'cinematic';
-  $('#hud').classList.add('hidden');
-  const targetYaw = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
-  cine = { t: 0, from: camera.position.clone(), yaw0: yaw, yaw1: targetYaw, pitch0: pitch, opened: false };
-}
-
-function updateCinematic(dt) {
-  cine.t += dt;
-  const a = ease(Math.min(1, cine.t / 1.2));
-  camera.position.x = THREE.MathUtils.lerp(cine.from.x, -15, a);
-  yaw = THREE.MathUtils.lerp(cine.yaw0, cine.yaw1, a);
-  pitch = THREE.MathUtils.lerp(cine.pitch0, 0, a);
-  if (cine.t < 1.2) camera.position.z = THREE.MathUtils.lerp(cine.from.z, -14, a);
-  if (cine.t > 1.0 && !cine.opened) { cine.opened = true; staffDoor.target = 1; beep(300, 0.4, 'triangle', 0.1); }
-  if (cine.t > 1.9) camera.position.z = -14 - ease(Math.min(1, (cine.t - 1.9) / 1.8)) * 4;
-  if (cine.t > 3.0) fade.style.opacity = 1;
-  if (cine.t > 3.9 && !cine.done) { cine.done = true; location.href = 'admin.html'; }
-}
-
-// ---------------------------------------------------------------------
+//  Loading products from the database
 //  Loading products from the database
 // ---------------------------------------------------------------------
 async function loadProducts() {
@@ -2284,7 +2085,7 @@ if (PHONE) {
       $u('#tInspect').textContent = insp ? '↩' : '🔍';
     }
     $u('#tBack').classList.toggle('ready', state === 'play' && !!returnable());
-    $u('#tUse').classList.toggle('ready', near(CASHIER_POINT, 2.4) || near(ADMIN_POINT, 2.2));
+    $u('#tUse').classList.toggle('ready', near(CASHIER_POINT, 2.4));
   };
 }
 
@@ -2298,7 +2099,6 @@ function loop() {
 
   if (state === 'entering') updateEntering(dt);
   if (state === 'play') { updateMovement(dt); updateHover(); updateHint(); $('#zoneName').textContent = zoneName(); }
-  if (state === 'cinematic') updateCinematic(dt);
   if (state === 'scanning' && scan) updateScanScene(dt);
   camera.rotation.set(pitch, yaw, 0);
   if (state === 'inspect' && inspecting) updateInspect(dt);
@@ -2311,11 +2111,6 @@ function loop() {
   entrance.left.position.x = -1 - entrance.open * 1.9;
   entrance.right.position.x = 1 + entrance.open * 1.9;
   entrance.sensor.material.color.setHex(entrance.target ? 0x22c55e : 0xef4444);
-
-  // staff door swings open
-  staffDoor.open += (staffDoor.target - staffDoor.open) * Math.min(1, dt * 2.5);
-  staffDoor.pivot.rotation.y = staffDoor.open * 1.7;
-  staffDoor.scanner.material.color.setHSL(0.55, 0.9, 0.45 + Math.sin(time * 4) * 0.15);
 
   // blinking sale lights, cashier idle
   saleBulbs.forEach((b, i) => b.material.color.setHex(((i + Math.floor(time * 3)) % 2) ? 0xfde047 : 0xdc2626));

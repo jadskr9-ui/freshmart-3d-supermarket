@@ -1,5 +1,5 @@
 <?php
-// Admin API - every action needs a Face ID (or PIN) login.
+// Admin API - every action needs the staff PIN login.
 require __DIR__ . '/../includes/config.php';
 require __DIR__ . '/../includes/loyalty.php';
 require_admin();
@@ -272,16 +272,6 @@ case 'report_done':
 
 case 'delete_review':
     $pdo->prepare('DELETE FROM reviews WHERE id=?')->execute([(int)($in['id'] ?? 0)]);
-    json_out(['ok' => true]);
-
-case 'faces':
-    $st = $pdo->prepare('SELECT id, label, created_at, last_used FROM admin_faces WHERE admin_id=?');
-    $st->execute([$_SESSION['admin_id']]);
-    json_out($st->fetchAll());
-
-case 'delete_face':
-    $pdo->prepare('DELETE FROM admin_faces WHERE id=? AND admin_id=?')
-        ->execute([(int)($in['id'] ?? 0), $_SESSION['admin_id']]);
     json_out(['ok' => true]);
 
 case 'change_pin':

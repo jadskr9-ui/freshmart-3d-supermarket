@@ -4,7 +4,7 @@ A 3D walk-in supermarket made with **HTML, CSS, JavaScript (Three.js), PHP and M
 
 ## ▶ Play it online: **https://jadskr9-ui.github.io/freshmart-3d-supermarket/**
 Opens directly in Chrome or Edge on a computer – nothing to install.
-- Staff door PIN in the online demo: **1234**
+- Staff PIN in the online demo: **1234**
 - The online demo runs without a server: `js/demo-api.js` answers the same API calls as the PHP files and keeps the data in the browser. The full version with PHP + MySQL runs on XAMPP (see *Setup* below).
 
 ## Features
@@ -17,11 +17,11 @@ Opens directly in Chrome or Edge on a computer – nothing to install.
 - **Automatic card upgrade** – Silver → Gold (2,000 lifetime points) → Platinum (6,000). When an order reaches the next level the card is upgraded by itself, the customer gets **gift points** (Gold +100, Platinum +250) and a 🎉 celebration. The admin can change the levels.
 - **Payment** – **Cash on delivery** or **Whish Money**.
 - **Sale corner (automatic)** – products close to expiry move by themselves to the Sale Corner: 0–2 days → 50% off · 3–4 days → 35% · 5–7 days → 20%. Expired products are hidden.
-- **Staff door: Face ID first** – press **E** at *STAFF ONLY*: the camera starts by itself and recognises the admin's face. A small **"Enter with PIN"** button at the bottom opens a PIN pad as backup.
+- **Staff login** – open `admin.html` (or *Staff login* at the bottom of the home page) and enter the staff PIN.
 - **Admin cannot buy** – while logged in as admin you see an *ADMIN MODE* badge; taking products and paying are blocked (also on the server). *Esc → Log out & shop* to buy again.
 - **Admin panel**
   - **Edit store** – map of the store from above: click a shelf to choose its section, move products to another section, replace / add products, create **new sections** with their own sign colour. Putting a section on the dashed **free spot** builds a **new shelf** in the 3D store.
-  - Dashboard, products, **stock** (restock + history), sale corner, orders, customers & cards (points history, bonus points, **card levels + upgrade history**), Face ID, **PIN change** and **door login history**.
+  - Dashboard, products, **stock** (restock + history), sale corner, orders, customers & cards (points history, bonus points, **card levels + upgrade history**), **PIN change** and **staff login history**.
 
 ## Database (11 tables)
 | Table | What it stores |
@@ -35,8 +35,7 @@ Opens directly in Chrome or Edge on a computer – nothing to install.
 | `loyalty_tiers` | Silver / Gold / Platinum: points needed, multiplier, upgrade gift |
 | `points_transactions` | every point earned, spent, bonus, and automatic upgrade ("Upgraded Silver → Gold") |
 | `admins` | admin account (PIN stored hashed) |
-| `admin_faces` | Face ID data (128 numbers per face, not a photo) |
-| `admin_logins` | every Face ID / PIN try at the staff door (also limits wrong PINs) |
+| `admin_logins` | every staff PIN try (also limits wrong PINs) |
 
 Sample cards: **FM-1000-0001** (Silver), **FM-1000-0002** (Gold), **FM-1000-0003** (Platinum).
 
@@ -49,7 +48,7 @@ Sample cards: **FM-1000-0001** (Silver), **FM-1000-0002** (Gold), **FM-1000-0003
 | Mouse | Look |
 | Left-click | Add product to cart |
 | Right-click / F | Inspect product |
-| E | Cashier / staff door |
+| E | Cashier |
 | Esc | Free the mouse (pause, log out) |
 
 ## Setup (XAMPP)
@@ -60,25 +59,23 @@ Sample cards: **FM-1000-0001** (Silver), **FM-1000-0002** (Gold), **FM-1000-0003
 
 An older database is upgraded automatically the first time the new version runs (nothing is deleted).
 
-## Staff door
-- **Face ID** starts by itself. First time: tap **Enter with PIN** at the bottom, enter the staff PIN (**1234** on a new install), then add your face in *Admin panel → Face ID & security* and change the PIN there.
-- The PIN can be changed in *Face ID & security*. After 5 wrong PINs the door waits 5 minutes.
-- Camera only works on `http://localhost` or `https://`. Face ID needs internet the first time (≈6 MB).
-- School-project Face ID: a clear photo of the admin could fool it (phones use a 3D depth camera).
+## Staff login
+- Open **admin.html** (or click *Staff login* at the bottom of the home page) and type the staff PIN (**1234** on a new install).
+- Change the PIN in *Admin panel → Security*. After 5 wrong PINs the login waits 5 minutes.
 
 ## Files
 ```
 supermarket/
 ├─ index.html             3D store page
-├─ admin.php              admin panel (only after Face ID / PIN)
+├─ admin.php              admin panel (only after the staff PIN login)
 ├─ css/style.css, admin.css
 ├─ js/shop.js             3D store: doors, cart + hands, shelves, inspect, cashier, staff door
-├─ js/faceid.js           Face ID with the webcam (face-api.js) + PIN login helpers
+├─ js/staff-auth.js       staff PIN login helpers
 ├─ js/admin.js            admin panel (Edit store map, stock, levels, …)
 ├─ api/products.php       products, sale prices, store layout
 ├─ api/order.php          place an order (prices, points, upgrades checked on the server)
 ├─ api/loyalty.php        find / create loyalty cards
-├─ api/auth.php           Face ID and PIN login
+├─ api/auth.php           staff PIN login
 ├─ api/admin.php          admin actions
 ├─ includes/config.php    settings (sale rules, points, PIN, shelves)
 ├─ includes/migrate.php   automatic database upgrade + shelf helpers

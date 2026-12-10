@@ -7,16 +7,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&family=Rubik:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261205m">
-  <link rel="stylesheet" href="css/admin.css?v=20261205m">
-  <link rel="stylesheet" href="css/theme.css?v=20261205m">
-  <link rel="stylesheet" href="css/admin-ui.css?v=20261205m">
+  <link rel="stylesheet" href="css/style.css?v=20261210a">
+  <link rel="stylesheet" href="css/admin.css?v=20261210a">
+  <link rel="stylesheet" href="css/theme.css?v=20261210a">
+  <link rel="stylesheet" href="css/admin-ui.css?v=20261210a">
 </head>
 <body class="admin">
-  <!-- Staff login: PIN or Face ID, directly here (no customer account needed) -->
+  <!-- Staff login with the staff PIN (no customer account needed) -->
   <div class="denied hidden" id="denied">
     <div class="staff-card">
-      <img class="staff-logo" src="img/logo.png?v=20261205m" alt="J&amp;A Supermarket">
+      <img class="staff-logo" src="img/logo.png?v=20261210a" alt="J&amp;A Supermarket">
       <h1>Staff login</h1>
       <p class="staff-sub">Admin panel – J&amp;A Supermarket</p>
 
@@ -34,19 +34,12 @@
         <p class="staff-error" id="staffError" role="alert"></p>
       </form>
 
-      <div class="staff-or"><span>or</span></div>
-      <button type="button" class="btn big staff-face" id="staffFaceBtn">😀 Log in with Face ID</button>
-      <div class="staff-cam hidden" id="staffCam">
-        <video id="staffVideo" muted playsinline></video>
-        <p id="staffFaceMsg">Starting the camera…</p>
-        <button type="button" class="btn ghost" id="staffFaceStop">Cancel</button>
-      </div>
       <a class="staff-home" href="index.html">← Back to the home page</a>
     </div>
   </div>
   <div id="panel" class="hidden">
   <aside class="side">
-    <div class="brand"><img src="img/logo.png?v=20261205m" alt=""><span>J&amp;A Supermarket<small>Admin panel</small></span></div>
+    <div class="brand"><img src="img/logo.png?v=20261210a" alt=""><span>J&amp;A Supermarket<small>Admin panel</small></span></div>
     <nav>
       <button data-tab="dashboard" class="active"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
       <button data-tab="store"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/></svg><span>Edit store</span></button>
@@ -56,7 +49,7 @@
       <button data-tab="orders"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2v20l2.5-1.5L10 22l2-1.5 2 1.5 2.5-1.5L19 22V2l-2.5 1.5L14 2l-2 1.5L10 2 7.5 3.5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg><span>Orders</span></button>
       <button data-tab="customers"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.8 5.8 21 7 14.1 2 9.3 8.9 8.3"/></svg><span>Customers &amp; cards</span></button>
       <button data-tab="messages"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Reviews &amp; reports</span><b class="nav-count hidden" id="newReports"></b></button>
-      <button data-tab="security"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg><span>Face ID &amp; security</span></button>
+      <button data-tab="security"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg><span>Security</span></button>
     </nav>
     <div class="side-foot">
       <span>Signed in as <b id="adminName">admin</b></span>
@@ -200,16 +193,10 @@
 
     <!-- Security -->
     <section id="tab-security" class="tab hidden">
-      <h1>Face ID &amp; security</h1>
-      <div class="panel">
-        <h2>😀 Face ID</h2>
-        <p class="small">These faces can open the staff door with the webcam.</p>
-        <div id="faceList"></div>
-        <button class="btn" id="addFace">😀 Register a new face</button>
-      </div>
+      <h1>Security</h1>
       <div class="panel">
         <h2>🔢 Staff PIN</h2>
-        <p class="small">The small "Enter with PIN" button at the staff door. Use it if Face ID does not work (bad light, no camera).</p>
+        <p class="small">Staff log in on this page with the staff PIN. Change it here – it is saved encrypted.</p>
         <form id="pinForm" class="inline-form">
           <input type="password" name="pin" inputmode="numeric" pattern="\d{4,12}" placeholder="New PIN (4-12 digits)" required>
           <input type="password" name="pin2" inputmode="numeric" placeholder="Repeat new PIN" required>
@@ -217,7 +204,7 @@
         </form>
       </div>
       <div class="panel">
-        <h2>📋 Door login history</h2>
+        <h2>📋 Staff login history</h2>
         <div class="table-wrap"><table id="loginTable"></table></div>
       </div>
     </section>
@@ -261,18 +248,6 @@
       <button class="btn full">Save product</button>
     </form>
   </div>
-  <!-- Face ID registration -->
-  <div id="faceModal" class="overlay hidden">
-    <div class="modal scanner-modal">
-      <button type="button" class="close" id="faceClose">&times;</button>
-      <h2>😀 Register Face ID</h2>
-      <div id="faceBox" class="facebox">
-        <video id="faceVideo" muted playsinline></video>
-        <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" id="faceRing"/></svg>
-      </div>
-      <p id="faceMsg">Loading…</p>
-    </div>
-  </div>
 
   <!-- Add stock -->
   <div id="stockModal" class="overlay hidden">
@@ -306,8 +281,8 @@
     </form>
   </div>
   <div id="toast"></div>
-  <script src="js/demo-api.js?v=20261205m"></script>
-  <script type="module" src="js/admin.js?v=20261205m"></script>
+  <script src="js/demo-api.js?v=20261210a"></script>
+  <script type="module" src="js/admin.js?v=20261210a"></script>
   </div>
 </body>
 </html>

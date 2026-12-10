@@ -1,5 +1,4 @@
-import { logout } from './faceid.js';
-import { loadFaceModels, startCamera, stopCamera, scanFace, registerFace, pinLogin, faceLogin, authStatus, cameraSupported } from './faceid.js';
+import { logout, pinLogin } from './staff-auth.js';
 
 const $ = s => document.querySelector(s);
 const money = v => '$' + Number(v).toFixed(2);
@@ -22,13 +21,9 @@ function showDenied() {
   $('#panel').classList.add('hidden');
   $('#denied').classList.remove('hidden');
   setTimeout(() => $('#staffPin').focus(), 50);
-  authStatus().then(s => {                     // Face ID only if a face was registered and the camera can be used
-    $('#staffFaceBtn').classList.toggle('hidden', !s.has_face || !cameraSupported());
-    document.querySelector('.staff-or').classList.toggle('hidden', !s.has_face || !cameraSupported());
-  }).catch(() => {});
 }
 
-// ---------- staff login (PIN keypad or Face ID) ----------
+// ---------- staff login (PIN keypad) ----------
 const pinInput = $('#staffPin');
 const drawDots = () => {                       // one dot per digit typed (at least 4 shown)
   const n = pinInput.value.length;
@@ -45,7 +40,6 @@ drawDots();
 async function staffIn(promise) {
   try {
     await promise;
-    stopCamera($('#staffVideo'));
     $('#denied').classList.add('hidden');
     start();                                     // open the panel
   } catch (err) {
@@ -59,23 +53,6 @@ $('#staffPinForm').addEventListener('submit', e => {
   if (pinInput.value.length < 4) { $('#staffError').textContent = 'Enter your PIN (at least 4 digits).'; return; }
   staffIn(pinLogin(pinInput.value));
 });
-$('#staffFaceBtn').addEventListener('click', async () => {
-  $('#staffCam').classList.remove('hidden'); $('#staffFaceBtn').classList.add('hidden');
-  const msg = $('#staffFaceMsg');
-  try {
-    msg.textContent = 'Starting the camera…';
-    await startCamera($('#staffVideo'));
-    msg.textContent = 'Loading Face ID…';
-    await loadFaceModels();
-    const d = await scanFace($('#staffVideo'), { onProgress: (p, m) => { msg.textContent = m; } });
-    msg.textContent = 'Checking…';
-    await staffIn(faceLogin(d));
-  } catch (err) { msg.textContent = err.message; }
-});
-$('#staffFaceStop').addEventListener('click', () => {
-  stopCamera($('#staffVideo'));
-  $('#staffCam').classList.add('hidden'); $('#staffFaceBtn').classList.remove('hidden');
-});
 
 function toast(msg) {
   const t = $('#toast');
@@ -85,7 +62,7 @@ function toast(msg) {
 
 // ---------- tabs ----------
 const loaders = { dashboard: loadStats, products: loadProducts, stock: loadStock, sale: loadProducts, orders: loadOrders,
-                  customers: () => { loadCustomers(); loadTiers(); }, store: loadStore, messages: loadMessages, security: () => { loadFaces(); loadLogins(); } };
+                  customers: () => { loadCustomers(); loadTiers(); }, store: loadStore, messages: loadMessages, security: loadLogins };
 document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('hidden', t.id !== 'tab-' + btn.dataset.tab));
@@ -184,43 +161,6 @@ $('#bonusForm').addEventListener('submit', async e => {
   } catch (err) { toast(err.message); }
 });
 
-// ---------- Face ID ----------
-async function loadFaces() {
-  const list = await api('faces');
-  $('#faceList').innerHTML = list.length ? list.map(f => `
-    <div class="fp-row"><span>😀 <b>${esc(f.label)}</b> <small style="color:#64748b">added ${f.created_at}${f.last_used ? ' · last used ' + f.last_used : ''}</small></span>
-      <button class="icon-btn" data-face="${f.id}">Remove</button></div>`).join('')
-    : '<p class="small">No face registered yet.</p>';
-}
-$('#faceList').addEventListener('click', async e => {
-  const id = e.target.dataset.face;
-  if (!id || !confirm('Remove this face? It will no longer open the staff door.')) return;
-  await api('delete_face', { id });
-  loadFaces();
-});
-const faceVideo = $('#faceVideo');
-function closeFaceModal() { stopCamera(faceVideo); $('#faceModal').classList.add('hidden'); }
-$('#faceClose').addEventListener('click', closeFaceModal);
-$('#addFace').addEventListener('click', async () => {
-  const label = prompt('Name for this face', 'Store manager');
-  if (label === null) return;
-  const box = $('#faceBox'), ring = $('#faceRing'), msg = $('#faceMsg');
-  const set = (cls, text, k) => { box.className = 'facebox ' + cls; msg.textContent = text; if (k !== undefined) ring.style.strokeDashoffset = 296 * (1 - k); };
-  $('#faceModal').classList.remove('hidden');
-  try {
-    set('', 'Loading Face ID…', 0);
-    await loadFaceModels();
-    await startCamera(faceVideo);
-    const desc = await scanFace(faceVideo, { samples: 6, timeout: 20000, onProgress: (k, t) => set('scanning', t, k) });
-    await registerFace(desc, label || 'Face');
-    set('ok', '✅ Face saved!', 1);
-    setTimeout(closeFaceModal, 1200);
-    loadFaces();
-  } catch (err) {
-    stopCamera(faceVideo);
-    set('fail', '❌ ' + (err.name === 'NotAllowedError' ? 'Camera permission was refused.' : err.message));
-  }
-});
 
 // ---------- products ----------
 function statusPill(p) {
@@ -531,7 +471,7 @@ function drawMap() {
   html += mapRect(-17.55, -13.45, 9.45, 10.55, 'fixed', 'Cashier 2');
   html += mapRect(11.3, 19.2, -15.85, -15.25, 'sale', 'Sale corner');
   html += mapRect(19.25, 19.85, -15.1, -9.6, 'sale', '');
-  html += mapRect(-15.65, -14.35, -16.2, -15.6, 'door', '🔒');
+
   html += `<div class="m-entrance" style="left:${mx(-2)}px;width:${4 * PX}px;top:${mz(16) - 10}px">Entrance</div>`;
   // shelves you can change
   for (const s of layout.slots) {
