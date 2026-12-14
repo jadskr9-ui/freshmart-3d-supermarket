@@ -24,7 +24,7 @@
   };
   const KEY = 'fm3d_demo_db_v1';
   const STORE_NAME = 'J&A Supermarket';
-  const RETURN_DAYS = 14, TOPUP_MAX = 500, LOGIN_MAX_FAIL = 5;
+  const RETURN_DAYS = 4, TOPUP_MAX = 500, LOGIN_MAX_FAIL = 5;
   const SECURITY_QUESTIONS = {
     first_school: 'What was the name of your first school?', pet: 'What was the name of your first pet?',
     city_born: 'In which city were you born?', best_friend: 'What is the name of your childhood best friend?',
@@ -33,7 +33,7 @@
 
   // ---------- small helpers ----------
   const pad = n => String(n).padStart(2, '0');
-  const now = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const now = (ms = Date.now()) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
   const dayPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const r2 = v => Math.round(v * 100) / 100;
   class ApiError extends Error { constructor(msg, code, field) { super(msg); this.code = code; this.field = field; } }
@@ -200,6 +200,12 @@
   const RANK = { pending: 0, paid: 0, packed: 1, on_the_way: 2, delivered: 3 };
   const plusMin = (s, m) => { const d = new Date(Date.parse(s.replace(' ', 'T')) + m * 60000);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  // when the order was delivered (ms), or null if not delivered yet
+  function deliveredAt(o) {
+    if (o.status !== 'delivered') return null;
+    const l = db.order_status_log.filter(l => l.order_id === o.id && l.status === 'delivered').map(l => Date.parse(l.created_at.replace(' ', 'T'))).sort()[0];
+    return l || Date.parse(o.created_at.replace(' ', 'T')) + AUTO_TRACK.delivered * 60000;
+  }
   function autoTrack(cid = null) {
     for (const o of db.orders) {
       if (!(o.status in RANK) || o.status === 'delivered' || (cid && o.customer_id !== cid)) continue;
@@ -422,7 +428,8 @@
           autoTrack(id);
           const orders = db.orders.filter(o => o.customer_id === id).sort((x, y) => y.id - x.id).slice(0, 50).map(o => ({ ...o,
             items: db.order_items.filter(i => i.order_id === o.id).map(i => ({ id: i.id, name: i.name, qty: i.qty, returned_qty: i.returned_qty || 0, unit_price: i.unit_price, on_sale: i.on_sale })),
-            can_return: o.status !== 'cancelled' && Date.parse(o.created_at.replace(' ', 'T')) > Date.now() - RETURN_DAYS * 86400000,
+            return_until: deliveredAt(o) ? now(deliveredAt(o) + RETURN_DAYS * 86400000) : null,
+            can_return: !!deliveredAt(o) && Date.now() < deliveredAt(o) + RETURN_DAYS * 86400000,
             reviewed: db.reviews.some(r => r.order_id === o.id),
             tracking: Object.fromEntries([...db.order_status_log].filter(l => l.order_id === o.id).reverse().map(l => [l.status, l.created_at])) }));
           return { orders, return_days: RETURN_DAYS, auto_track: AUTO_TRACK }; }
@@ -430,13 +437,15 @@
           const o = db.orders.find(o => o.id === +b.order_id && o.customer_id === id);
           if (!o) fail('Order not found.', 409);
           if (o.status === 'cancelled') fail('This order was cancelled.', 409);
-          if (Date.parse(o.created_at.replace(' ', 'T')) < Date.now() - RETURN_DAYS * 86400000) fail(`Returns are only possible ${RETURN_DAYS} days after the order.`, 409);
+          if (!deliveredAt(o)) fail('You can return products after the order is delivered.', 409);
+          if (Date.now() > deliveredAt(o) + RETURN_DAYS * 86400000) fail(`Returns are only possible ${RETURN_DAYS} days after delivery.`, 409);
           const share = o.subtotal > 0 ? o.total / o.subtotal : 1;
           const plan = [];
           for (const it of b.items || []) {
             const qty = +it.qty | 0; if (qty <= 0) continue;
             const line = db.order_items.find(i => i.id === +it.id && i.order_id === o.id);
             if (!line) fail('Item not found in this order.', 409);
+            if (line.on_sale) fail(`${line.name} was bought on sale, so it can't be returned.`, 409);
             const left = line.qty - (line.returned_qty || 0);
             if (qty > left) fail(`You can return at most ${left} × ${line.name}.`, 409);
             plan.push([line, qty]);

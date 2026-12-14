@@ -1,7 +1,7 @@
 <?php
 // Customer accounts + wallet helpers (used by api/account.php, api/order.php and api/admin.php)
 
-const RETURN_DAYS    = 14;      // products can be returned this many days after the order
+const RETURN_DAYS    = 4;       // products can be returned this many days after delivery (sale products never)
 const TOPUP_MAX      = 500;     // most $ you can ask the cashier to put on your card at once
 const LOGIN_MAX_FAIL = 5;       // wrong passwords allowed per 5 minutes (per browser)
 const SECURITY_QUESTIONS = [
@@ -35,6 +35,15 @@ function auto_track(PDO $pdo, ?int $customerId = null): void {
         }
         $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute([$target, $o['id']]);
     }
+}
+
+/** When the order was delivered (unix time), or null if it is not delivered yet. */
+function delivered_at(PDO $pdo, array $o): ?int {
+    if ($o['status'] !== 'delivered') return null;
+    $st = $pdo->prepare("SELECT MIN(created_at) FROM order_status_log WHERE order_id = ? AND status = 'delivered'");
+    $st->execute([$o['id']]);
+    $at = $st->fetchColumn();
+    return $at ? strtotime($at) : strtotime($o['created_at']) + AUTO_TRACK['delivered'] * 60;
 }
 
 function digits(string $s): string { return preg_replace('/\D/', '', $s); }

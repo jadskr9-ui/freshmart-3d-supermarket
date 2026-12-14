@@ -132,7 +132,9 @@ case 'orders':
     foreach ($orders as &$o) {
         $items->execute([$o['id']]);
         $o['items'] = $items->fetchAll();
-        $o['can_return'] = $o['status'] !== 'cancelled' && strtotime($o['created_at']) > time() - RETURN_DAYS * 86400;
+        $del = delivered_at($pdo, $o);
+        $o['return_until'] = $del ? date('Y-m-d H:i:s', $del + RETURN_DAYS * 86400) : null;
+        $o['can_return'] = $del && time() < $del + RETURN_DAYS * 86400;
         $rev->execute([$o['id']]);
         $o['reviewed'] = $rev->fetchColumn() !== false;
         $log->execute([$o['id']]);
@@ -150,7 +152,9 @@ case 'return_items':
         $o = $st->fetch();
         if (!$o) throw new RuntimeException('Order not found.');
         if ($o['status'] === 'cancelled') throw new RuntimeException('This order was cancelled.');
-        if (strtotime($o['created_at']) < time() - RETURN_DAYS * 86400) throw new RuntimeException('Returns are only possible ' . RETURN_DAYS . ' days after the order.');
+        $del = delivered_at($pdo, $o);
+        if (!$del) throw new RuntimeException('You can return products after the order is delivered.');
+        if (time() > $del + RETURN_DAYS * 86400) throw new RuntimeException('Returns are only possible ' . RETURN_DAYS . ' days after delivery.');
         $share = $o['subtotal'] > 0 ? $o['total'] / $o['subtotal'] : 1;     // points discount is shared over the items
         $refund = 0; $count = 0;
         $get = $pdo->prepare('SELECT * FROM order_items WHERE id = ? AND order_id = ? FOR UPDATE');
@@ -160,6 +164,7 @@ case 'return_items':
             $get->execute([(int)($it['id'] ?? 0), $orderId]);
             $line = $get->fetch();
             if (!$line) throw new RuntimeException('Item not found in this order.');
+            if ($line['on_sale']) throw new RuntimeException("{$line['name']} was bought on sale, so it can't be returned.");
             if ($qty > $line['qty'] - $line['returned_qty']) throw new RuntimeException("You can return at most " . ($line['qty'] - $line['returned_qty']) . " × {$line['name']}.");
             $pdo->prepare('UPDATE order_items SET returned_qty = returned_qty + ? WHERE id = ?')->execute([$qty, $line['id']]);
             if ($line['product_id']) {

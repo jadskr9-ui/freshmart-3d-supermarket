@@ -440,13 +440,14 @@ async function renderOrders(body) {
   if (d.auto_track) autoTrack = d.auto_track;
   if (!orders.length) { body.innerHTML = `<p class="empty">${esc(t('no_orders'))}</p><a class="btn primary" href="store.html">${esc(t('enter_store'))}</a>`; return; }
   body.innerHTML = `<p class="small">${esc(t('return_days', { d: d.return_days }))}</p>` + orders.map(o => {
-    const left = o.items.reduce((n, i) => n + i.qty - i.returned_qty, 0);
+    const left = o.items.reduce((n, i) => n + (+i.on_sale ? 0 : i.qty - i.returned_qty), 0);
     return `
     <article class="order">
       <div class="order-head"><b>${esc(t('order_n', { id: o.id }))}</b>${STATUS(o.status)}</div>
       <small class="small">${date(o.created_at)} · ${esc(t('pay_' + o.payment_method))}</small>
       ${tracking(o)}
-      <ul>${o.items.map(i => `<li><span>${i.qty} × ${esc(i.name)} ${i.returned_qty ? `<span class="ret">(${esc(t('returned', { n: i.returned_qty }))})</span>` : ''}</span><span>${money(i.unit_price * i.qty)}</span></li>`).join('')}</ul>
+      <ul>${o.items.map(i => `<li><span>${i.qty} × ${esc(i.name)} ${i.returned_qty ? `<span class="ret">(${esc(t('returned', { n: i.returned_qty }))})</span>` : ''}${+i.on_sale ? ` <span class="ret">(${esc(t('sale_no_return'))})</span>` : ''}</span><span>${money(i.unit_price * i.qty)}</span></li>`).join('')}</ul>
+      ${o.can_return && left > 0 && o.return_until ? `<p class="note">↩ ${esc(t('return_until', { d: date(o.return_until) }))}</p>` : ''}
       ${+o.change_to_wallet > 0 ? `<p class="note">💰 ${esc(t('change_note', { v: money(o.change_to_wallet) }))}</p>` : ''}
       <div class="foot">
         <b>${esc(t('total'))}: ${money(o.total)}</b>
@@ -471,7 +472,7 @@ function openReturn(id) {
   const share = +o.subtotal > 0 ? o.total / o.subtotal : 1;
   returning = { o, share, qty: {} };
   $('#returnTitle').textContent = t('return_title', { id: o.id });
-  $('#returnLines').innerHTML = o.items.filter(i => i.qty - i.returned_qty > 0).map(i => `
+  $('#returnLines').innerHTML = o.items.filter(i => !+i.on_sale && i.qty - i.returned_qty > 0).map(i => `
     <div class="rline">
       <span>${esc(i.name)}<small>${money(i.unit_price)} · max ${i.qty - i.returned_qty}</small></span>
       <span class="stepper">

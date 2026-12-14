@@ -58,7 +58,7 @@
       pay_cod: 'Cash on delivery', pay_whish: 'Whish Money', pay_wallet: 'J&A wallet',
       returned: '{n} returned', return_btn: 'Return items', return_title: 'Return items from order #{id}',
       return_help: 'Choose how many of each product you give back. The money goes to your J&A wallet.',
-      return_days: 'Returns are possible for {d} days after the order.', return_confirm: 'Return and refund',
+      return_days: 'Returns are possible for {d} days after delivery. Sale products can’t be returned.', sale_no_return: 'sale – no return', return_until: 'You can return products until {d}.', return_confirm: 'Return and refund',
       return_done: '{v} was added to your wallet.', return_none: 'Choose at least one product.',
       change_note: 'Change {v} went to your wallet', write_review: 'Write a review', reviewed: 'Reviewed ✓',
       // wallet
@@ -132,7 +132,7 @@
       pay_cod: 'الدفع عند التوصيل', pay_whish: 'Whish Money', pay_wallet: 'محفظة J&A',
       returned: 'أُرجع {n}', return_btn: 'إرجاع منتجات', return_title: 'إرجاع منتجات من الطلب رقم {id}',
       return_help: 'اختر عدد كل منتج تريد إرجاعه. يُضاف المبلغ إلى محفظة J&A.',
-      return_days: 'يمكن الإرجاع خلال {d} يومًا بعد الطلب.', return_confirm: 'إرجاع واسترداد المبلغ',
+      return_days: 'يمكن الإرجاع خلال {d} أيام بعد التوصيل. لا يمكن إرجاع منتجات الحسومات.', sale_no_return: 'حسم – لا يُرجع', return_until: 'يمكنك الإرجاع حتى {d}.', return_confirm: 'إرجاع واسترداد المبلغ',
       return_done: 'تمت إضافة {v} إلى محفظتك.', return_none: 'اختر منتجًا واحدًا على الأقل.',
       change_note: 'الباقي {v} أُضيف إلى محفظتك', write_review: 'اكتب تقييمًا', reviewed: 'تم التقييم ✓',
       wallet_title: 'محفظة J&A الخاصة بي', wallet_card: 'محفظة J&A', wallet_only: 'خاصة بسوبرماركت J&A فقط',
